@@ -453,39 +453,36 @@ def _load_unit_dictionary(unit_normalization_path: str) -> tuple[dict, dict]:
     return unit_mapping, factor_mapping
 
 
+_MISSING_UNIT_MARKERS = ('Nothing extracted. No Regex match', 'Not specified')
+
+
 def normalize_units(raw_units: Iterable[str | None],
                     unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH) -> list[NormalizedUnit]:
     """Normalize units using the dictionary first and classifier as fallback."""
     unit_mapping, _ = _load_unit_dictionary(unit_normalization_path)
 
-    def map_unit(row):
-        unit = row
-        if pd.isna(unit):  # Case 1: If the unit is NaN
-            return None, None, None
-        # Case 2: If no unit was extracted
-        elif (unit == 'Nothing extracted. No Regex match') or (unit == 'Not specified'):
-            return None, None, None
-        elif not isinstance(unit, str):
-            return "Unknown", None, None
+    normalized_units: list[NormalizedUnit | None] = []
+    unmatched_units: dict[int, str] = {}  # position -> raw unit, for the classifier
+    for unit in raw_units:
+        if pd.isna(unit) or unit in _MISSING_UNIT_MARKERS:
+            normalized_units.append(NormalizedUnit(None, None))
+        elif not isinstance(unit, str) or not unit.strip():
+            normalized_units.append(NormalizedUnit("Unknown", None))
+        elif unit.strip() in unit_mapping:
+            normalized_units.append(
+                NormalizedUnit(unit_mapping[unit.strip()], "dictionary"))
+        else:
+            unmatched_units[len(normalized_units)] = unit
+            normalized_units.append(None)
 
-        stripped_unit = unit.strip()
-        if stripped_unit in unit_mapping:
-            return unit_mapping[stripped_unit], None, "dictionary"
-        if not stripped_unit:
-            return "Unknown", None, None
-        return "Unknown", unit, "classifier"
-
-    mapped_units = [map_unit(unit) for unit in raw_units]
-    unmatched_units = list(dict.fromkeys(
-        unit for _, unit, _ in mapped_units if unit is not None
-    ))
-    predictions = dict(zip(
-        unmatched_units, _predict_unit_normalizations(unmatched_units)
-    )) if unmatched_units else {}
-    return [
-        NormalizedUnit(predictions.get(unmatched, normalized), method)
-        for normalized, unmatched, method in mapped_units
-    ]
+    if unmatched_units:
+        # Predict each distinct unit once, in a single batch
+        distinct_units = list(dict.fromkeys(unmatched_units.values()))
+        predictions = dict(zip(
+            distinct_units, _predict_unit_normalizations(distinct_units)))
+        for position, unit in unmatched_units.items():
+            normalized_units[position] = NormalizedUnit(predictions[unit], "classifier")
+    return normalized_units
 
 
 def correct_ambiguous_mt(raw_units: Iterable[str | None],
@@ -515,34 +512,13 @@ def standardize_values(raw_values: Iterable[float | str | None],
                        normalized_units: Iterable[str | None],
                        unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH
                        ) -> list[float | None]:
-    """Returns the raw values multiplied by the factor of their normalized unit"""
-    values = pd.Series(list(raw_values), dtype="object")
-    standardized_values = pd.Series(None, index=values.index, dtype="object")
-
+    """Returns the raw values multiplied by the factor of their normalized unit.
+    None where the value is not numeric or the unit has no factor."""
     _, factor_mapping = _load_unit_dictionary(unit_normalization_path)
-
-    factors = pd.Series([
-        factor_mapping[unit] if unit in factor_mapping else pd.NA
-        for unit in normalized_units
-    ], dtype="object")
-    if len(factors) != len(values):
-        raise ValueError(
-            f"raw_values ({len(values)}) and normalized_units ({len(factors)}) "
-            "must have the same length.")
-
-    # Create mask where 'value' and 'factor' are both present and numeric
-    mask = (
-        values.notna() &
-        factors.notna() &
-        pd.to_numeric(values, errors='coerce').notna() &
-        pd.to_numeric(factors, errors='coerce').notna()
-    )
-
-    # Perform multiplication where mask is True
-    standardized_values[mask] = (
-        values[mask].astype(
-            float) * factors[mask].astype(float)
-    )
-
-    return [float(value) if valid else None
-            for value, valid in zip(standardized_values, mask)]
+    standardized_values = []
+    for raw_value, unit in zip(raw_values, normalized_units, strict=True):
+        value = pd.to_numeric(raw_value, errors="coerce")
+        factor = pd.to_numeric(factor_mapping.get(unit), errors="coerce")
+        standardized_values.append(
+            None if pd.isna(value) or pd.isna(factor) else float(value) * float(factor))
+    return standardized_values

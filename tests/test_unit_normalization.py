@@ -102,5 +102,5 @@ def test_correct_ambiguous_mt_rejects_inputs_of_different_length():
 
 
 def test_standardize_values_rejects_inputs_of_different_length():
-    with pytest.raises(ValueError, match="same length"):
+    with pytest.raises(ValueError):
         standardize_values([1, 2], ["kt CO2e"])
