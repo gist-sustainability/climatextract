@@ -10,6 +10,9 @@ import re
 import json
 import math
 import bisect
+from collections.abc import Iterable
+from dataclasses import dataclass
+from functools import lru_cache
 from itertools import accumulate
 
 import numpy as np
@@ -21,6 +24,131 @@ import pandas as pd
 _DEFAULT_UNIT_NORMALIZATION_PATH = os.path.join(
     os.path.dirname(__file__), "data", "unit_normalization_dict.csv"
 )
+_DEFAULT_UNIT_CLASSIFIER_PATH = os.path.join(
+    os.path.dirname(__file__), "data", "unit_harmonization_voting_classifier.joblib"
+)
+
+
+def _extract_quantity_keyword(text: str) -> str:
+    """Extract the quantity marker used by the unit normalization model."""
+    text = text.lower()
+    if re.search(
+        r"\b(tsd\.?|thousand|1,?000|10.?3t?|kilo|kt|tt|million kg|tausend|ktons|kiloton(ne)?s?)\b|\bkt(?=[A-Za-z])",
+        text,
+    ):
+        return "kt"
+    if re.search(
+        r"\b(million(en)?|mio\.?|1,?000,?000|mega|megaton(ne)?s?n?|mm\s*mt|mm|mn|mmt(on)?(ne)?s?)\b",
+        text,
+    ):
+        return "Mt"
+    if re.search(r"\b(kg|kilograms?)\b|\bkg(?=[A-Za-z])", text):
+        return "kg"
+    if re.search(r"\b(us[\s-]?ton(ne)?s?|ust|short tons?)\b", text):
+        return "USt"
+    if re.search(
+        r"\b(billion(s)?|milliarde(n)?|bn|1,?000,?000,?000|giga|gigaton(ne)?s?|gt)\b",
+        text,
+    ):
+        return "Gt"
+    return ""
+
+
+def _clean_unit(text: str) -> str:
+    """Remove numeric and connector tokens from a raw unit string."""
+    text = re.sub(r"[0-9\.,]+", "", text)
+    text = re.sub(r"[^\w]+", " ", text)
+    text = re.sub(r"\bof\b", "", text)
+    return text.strip().lower()
+
+
+def _create_unit_classifier_features(units: list[str]) -> pd.DataFrame:
+    raw_units = pd.Series(units, dtype="object")
+    cleaned_text = raw_units.str.lower().str.replace(
+        r"\d+[,\.]?\d*", "NUMBER", regex=True
+    )
+    return pd.DataFrame(
+        {
+            "text": (
+                cleaned_text
+                + " "
+                + raw_units.apply(_extract_quantity_keyword)
+                + " "
+                + raw_units.apply(_clean_unit)
+            ),
+            "length": raw_units.str.len(),
+        }
+    )
+
+
+@lru_cache(maxsize=1)
+def _load_unit_classifier(model_path: str):
+    """Load and cache the bundled unit classifier."""
+    import joblib
+
+    bundle = joblib.load(model_path)
+    if not isinstance(bundle, dict):
+        raise ValueError("The unit classifier file must contain a classifier bundle.")
+    if "pipeline" not in bundle or "label_encoder" not in bundle:
+        raise ValueError(
+            "The unit classifier bundle must contain 'pipeline' and 'label_encoder'."
+        )
+    pipeline = bundle["pipeline"]
+    label_encoder = bundle["label_encoder"]
+    if not callable(getattr(pipeline, "predict", None)) or not callable(
+        getattr(label_encoder, "inverse_transform", None)
+    ):
+        raise ValueError("The unit classifier bundle contains invalid components.")
+    return pipeline, label_encoder
+
+
+def _run_unit_classifier(units: list[str]) -> list[str]:
+    """Run the bundled classifier on a non-empty batch of units."""
+    pipeline, label_encoder = _load_unit_classifier(_DEFAULT_UNIT_CLASSIFIER_PATH)
+    predictions = pipeline.predict(_create_unit_classifier_features(units))
+    normalized_units = label_encoder.inverse_transform(predictions).tolist()
+    if len(normalized_units) != len(units):
+        raise ValueError("The unit classifier returned an unexpected number of labels.")
+    if not all(isinstance(unit, str) for unit in normalized_units):
+        raise ValueError("The unit classifier returned a non-string unit label.")
+    return normalized_units
+
+
+def _predict_unit_normalizations(units: list[str]) -> list[str]:
+    """Predict a normalized unit for each unit.
+    Each distinct unit is classified once, in a single batch."""
+    distinct_units = list(dict.fromkeys(units))
+    if not distinct_units:
+        return []
+    predictions = dict(zip(distinct_units, _run_unit_classifier(distinct_units)))
+    return [predictions[unit] for unit in units]
+
+
+def _correct_ambiguous_mt_unit(unit: str, value, scope) -> str | None:
+    """Return a corrected category for ambiguous ``m t`` units, if needed."""
+    if not isinstance(unit, str):
+        return None
+    if re.search(r"\b(?:millions?|millionen?|mio\.?|mega)", unit, re.IGNORECASE):
+        return None
+    if not re.search(
+        r"\bm\s*\.?\s*(?:t(?=\s|$|[-/().,:;]|co2|co₂)|tons?|tonnes?)",
+        unit,
+        re.IGNORECASE,
+    ):
+        return None
+
+    scope_value = str(scope).strip().lower() if pd.notna(scope) else ""
+    if scope_value == "3":
+        threshold = 1000
+    elif scope_value in {"1", "2mb", "2lb"}:
+        threshold = 100
+    else:
+        return None
+
+    numeric_value = pd.to_numeric(value, errors="coerce")
+    if pd.isna(numeric_value) or numeric_value < threshold:
+        return None
+    return "t CO2e"
 
 
 def remove_decimal_commas_in_numbers(raw_number: str) -> str:
@@ -313,73 +441,92 @@ def compute_substring_probability(match_obj, group_num: int, log_blocks) -> floa
     return None
 
 
-def get_unit_normalization_mapping(df: pd.DataFrame,
-                                   unit_col_name: str,
-                                   pipeline_output_flag: bool,
-                                   unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH) -> pd.DataFrame:
-    """Adds a normalized unit column to the df"""
+@dataclass
+class NormalizedUnit:
+    """A normalized unit and the step that produced it."""
+    unit: str | None    # e.g. "t CO2e", "Unknown", or None if no unit was given
+    method: str | None  # "dictionary" | "classifier" (+ " (corrected from ...)") | None
+
+
+@lru_cache(maxsize=4)
+def _load_unit_dictionary(unit_normalization_path: str) -> tuple[dict, dict]:
+    """Read the unit normalization CSV once and return
+    (raw unit -> normalized unit, normalized unit -> factor)."""
     unit_normalization_dict = pd.read_csv(unit_normalization_path)
-    # Create a mapping/dictionary from `unit_normalization_df`
     unit_mapping = dict(
         zip(unit_normalization_dict["unit"],
             unit_normalization_dict["normalized_unit"])
     )
-
-    # Find unit in dict and set normalized value according to mapping
-    unit_normalized_col_name = unit_col_name + "_normalized"
-
-    def map_unit(row):
-        unit = row[unit_col_name]
-        if pd.isna(unit):  # Case 1: If the unit is NaN
-            return pd.NA
-        # Case 2: If no unit was extracted
-        elif (unit == 'Nothing extracted. No Regex match') or (unit == 'Not specified'):
-            return pd.NA
-        elif unit.strip() not in unit_mapping:  # Case 2: If the unit is not in the dictionary
-            return "Unknown"
-        else:  # Case 3: If the unit exists in the dictionary
-            return unit_mapping[unit.strip()]
-
-    # Apply the `map_unit` function row-wise
-    df[unit_normalized_col_name] = df.apply(map_unit, axis=1)
-
-    return df
-
-
-def get_value_standardization(df: pd.DataFrame,
-                              value_column_name: str,
-                              unit_column_name: str,
-                              unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH) -> pd.DataFrame:
-    """Adds a standardized value column to the df"""
-    standardized_value_column_name = 'standardized_' + value_column_name
-    df[standardized_value_column_name] = pd.NA
-
-    # Read the unit normalization mapping
-    unit_normalization_dict = pd.read_csv(unit_normalization_path)
-
-    unit_mapping = dict(
+    factor_mapping = dict(
         zip(unit_normalization_dict["normalized_unit"],
             unit_normalization_dict["factor"])
     )
+    return unit_mapping, factor_mapping
 
-    df['factor'] = df.apply(
-        lambda row: unit_mapping[row[unit_column_name]]
-        if row[unit_column_name] in unit_mapping else pd.NA,
-        axis=1
-    )
 
-    # Create mask where 'value' and 'factor' are both present and numeric
-    mask = (
-        df[value_column_name].notna() &
-        df['factor'].notna() &
-        pd.to_numeric(df[value_column_name], errors='coerce').notna() &
-        pd.to_numeric(df['factor'], errors='coerce').notna()
-    )
+_MISSING_UNIT_MARKERS = ('Nothing extracted. No Regex match', 'Not specified')
 
-    # Perform multiplication where mask is True
-    df.loc[mask, standardized_value_column_name] = (
-        df.loc[mask, value_column_name].astype(
-            float) * df.loc[mask, 'factor'].astype(float)
-    )
 
-    return df
+def _lookup_in_dictionary(unit, unit_mapping: dict) -> NormalizedUnit | None:
+    """Normalize a unit without the classifier.
+    Returns None if the dictionary doesn't know it (it then goes to the classifier)."""
+    if pd.isna(unit) or unit in _MISSING_UNIT_MARKERS:
+        return NormalizedUnit(None, None)
+    if not isinstance(unit, str) or not unit.strip():
+        return NormalizedUnit("Unknown", None)
+    if unit.strip() in unit_mapping:
+        return NormalizedUnit(unit_mapping[unit.strip()], "dictionary")
+    return None
+
+
+def normalize_units(raw_units: Iterable[str | None],
+                    unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH) -> list[NormalizedUnit]:
+    """Normalize units using the dictionary first and classifier as fallback."""
+    unit_mapping, _ = _load_unit_dictionary(unit_normalization_path)
+    raw_units = list(raw_units)
+    looked_up = [_lookup_in_dictionary(unit, unit_mapping) for unit in raw_units]
+
+    unmatched = [unit for unit, n in zip(raw_units, looked_up) if n is None]
+    predictions = dict(zip(unmatched, _predict_unit_normalizations(unmatched)))
+
+    return [n if n is not None else NormalizedUnit(predictions[unit], "classifier")
+            for unit, n in zip(raw_units, looked_up)]
+
+
+def correct_ambiguous_mt(raw_units: Iterable[str | None],
+                         normalized_units: Iterable[NormalizedUnit],
+                         raw_values: Iterable[float | str | None],
+                         scopes: Iterable[str | None]) -> list[NormalizedUnit]:
+    """Correct 'Mt CO2e' to 't CO2e' where the raw unit is ambiguous and the value is large."""
+    corrected_units = []
+    for unit, value, scope, normalized_unit in zip(
+        raw_units,
+        raw_values,
+        scopes,
+        normalized_units,
+        strict=True,
+    ):
+        normalized, method = normalized_unit.unit, normalized_unit.method
+        if isinstance(normalized, str) and normalized == "Mt CO2e":
+            corrected = _correct_ambiguous_mt_unit(unit, value, scope)
+            if corrected is not None:
+                normalized = corrected
+                method = f"{method} (corrected from Mt CO2e to t CO2e)"
+        corrected_units.append(NormalizedUnit(normalized, method))
+    return corrected_units
+
+
+def standardize_values(raw_values: Iterable[float | str | None],
+                       normalized_units: Iterable[str | None],
+                       unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH
+                       ) -> list[float | None]:
+    """Returns the raw values multiplied by the factor of their normalized unit.
+    None where the value is not numeric or the unit has no factor."""
+    _, factor_mapping = _load_unit_dictionary(unit_normalization_path)
+    standardized_values = []
+    for raw_value, unit in zip(raw_values, normalized_units, strict=True):
+        value = pd.to_numeric(raw_value, errors="coerce")
+        factor = pd.to_numeric(factor_mapping.get(unit), errors="coerce")
+        standardized_values.append(
+            None if pd.isna(value) or pd.isna(factor) else float(value) * float(factor))
+    return standardized_values
