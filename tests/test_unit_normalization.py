@@ -38,7 +38,7 @@ def test_units_not_in_dictionary_go_to_classifier(monkeypatch):
         return [f"predicted {u}" for u in raw_units]
 
     monkeypatch.setattr(
-        "climatextract.helpers._predict_unit_normalizations", fake_predict)
+        "climatextract.helpers._run_unit_classifier", fake_predict)
 
     result = normalize_units(["xyz", "kt CO2e", "abc", "xyz"])
 

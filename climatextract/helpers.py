@@ -102,7 +102,8 @@ def _load_unit_classifier(model_path: str):
     return pipeline, label_encoder
 
 
-def _predict_unit_normalizations(units: list[str]) -> list[str]:
+def _run_unit_classifier(units: list[str]) -> list[str]:
+    """Run the bundled classifier on a non-empty batch of units."""
     pipeline, label_encoder = _load_unit_classifier(_DEFAULT_UNIT_CLASSIFIER_PATH)
     predictions = pipeline.predict(_create_unit_classifier_features(units))
     normalized_units = label_encoder.inverse_transform(predictions).tolist()
@@ -111,6 +112,16 @@ def _predict_unit_normalizations(units: list[str]) -> list[str]:
     if not all(isinstance(unit, str) for unit in normalized_units):
         raise ValueError("The unit classifier returned a non-string unit label.")
     return normalized_units
+
+
+def _predict_unit_normalizations(units: list[str]) -> list[str]:
+    """Predict a normalized unit for each unit.
+    Each distinct unit is classified once, in a single batch."""
+    distinct_units = list(dict.fromkeys(units))
+    if not distinct_units:
+        return []
+    predictions = dict(zip(distinct_units, _run_unit_classifier(distinct_units)))
+    return [predictions[unit] for unit in units]
 
 
 def _correct_ambiguous_mt_unit(unit: str, value, scope) -> str | None:
@@ -456,33 +467,30 @@ def _load_unit_dictionary(unit_normalization_path: str) -> tuple[dict, dict]:
 _MISSING_UNIT_MARKERS = ('Nothing extracted. No Regex match', 'Not specified')
 
 
+def _lookup_in_dictionary(unit, unit_mapping: dict) -> NormalizedUnit | None:
+    """Normalize a unit without the classifier.
+    Returns None if the dictionary doesn't know it (it then goes to the classifier)."""
+    if pd.isna(unit) or unit in _MISSING_UNIT_MARKERS:
+        return NormalizedUnit(None, None)
+    if not isinstance(unit, str) or not unit.strip():
+        return NormalizedUnit("Unknown", None)
+    if unit.strip() in unit_mapping:
+        return NormalizedUnit(unit_mapping[unit.strip()], "dictionary")
+    return None
+
+
 def normalize_units(raw_units: Iterable[str | None],
                     unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH) -> list[NormalizedUnit]:
     """Normalize units using the dictionary first and classifier as fallback."""
     unit_mapping, _ = _load_unit_dictionary(unit_normalization_path)
+    raw_units = list(raw_units)
+    looked_up = [_lookup_in_dictionary(unit, unit_mapping) for unit in raw_units]
 
-    normalized_units: list[NormalizedUnit | None] = []
-    unmatched_units: dict[int, str] = {}  # position -> raw unit, for the classifier
-    for unit in raw_units:
-        if pd.isna(unit) or unit in _MISSING_UNIT_MARKERS:
-            normalized_units.append(NormalizedUnit(None, None))
-        elif not isinstance(unit, str) or not unit.strip():
-            normalized_units.append(NormalizedUnit("Unknown", None))
-        elif unit.strip() in unit_mapping:
-            normalized_units.append(
-                NormalizedUnit(unit_mapping[unit.strip()], "dictionary"))
-        else:
-            unmatched_units[len(normalized_units)] = unit
-            normalized_units.append(None)
+    unmatched = [unit for unit, n in zip(raw_units, looked_up) if n is None]
+    predictions = dict(zip(unmatched, _predict_unit_normalizations(unmatched)))
 
-    if unmatched_units:
-        # Predict each distinct unit once, in a single batch
-        distinct_units = list(dict.fromkeys(unmatched_units.values()))
-        predictions = dict(zip(
-            distinct_units, _predict_unit_normalizations(distinct_units)))
-        for position, unit in unmatched_units.items():
-            normalized_units[position] = NormalizedUnit(predictions[unit], "classifier")
-    return normalized_units
+    return [n if n is not None else NormalizedUnit(predictions[unit], "classifier")
+            for unit, n in zip(raw_units, looked_up)]
 
 
 def correct_ambiguous_mt(raw_units: Iterable[str | None],
