@@ -6,7 +6,7 @@ import ast
 import pandas as pd
 
 import climatextract.evaluate_helpers as evaluate_helpers
-from climatextract.helpers import get_unit_normalization_mapping, get_value_standardization
+from climatextract.helpers import normalize_units, standardize_values
 from climatextract.resolve_duplicates import handle_duplicates_in_ground_truth, select_duplicates_in_output
 
 
@@ -78,13 +78,15 @@ class EvaluatorData:
         ground_truth_subset = ground_truth_subset.rename(
             columns=rename_columns_map)
 
-        # Normalize units
-        ground_truth_subset = get_unit_normalization_mapping(
-            ground_truth_subset, "unit_man", pipeline_output_flag=False)
-
-        # Standardize values
-        ground_truth_subset = get_value_standardization(
-            ground_truth_subset, "value_man", "unit_man_normalized")
+        # Normalize units (no Mt -> t correction for the ground truth) and
+        # standardize values
+        normalized_units = normalize_units(ground_truth_subset["unit_man"])
+        ground_truth_subset["unit_man_normalized"] = [
+            n.unit for n in normalized_units]
+        ground_truth_subset["unit_man_normalization_method"] = [
+            n.method for n in normalized_units]
+        ground_truth_subset["standardized_value_man"] = standardize_values(
+            ground_truth_subset["value_man"], ground_truth_subset["unit_man_normalized"])
 
         # Handle duplicates
         col_names = ['ReportName', 'scope_man', 'year_man',
@@ -95,10 +97,6 @@ class EvaluatorData:
         # Drop flags column created in handle_duplicates
         ground_truth_subset = ground_truth_subset.drop(
             columns=['duplicate_flag', 'select_flag'])
-
-        # Rename column "factor" to "factor_man" to avoid confusion
-        ground_truth_subset = ground_truth_subset.rename(
-            columns={"factor": "factor_man"})
 
         return ground_truth_subset
 

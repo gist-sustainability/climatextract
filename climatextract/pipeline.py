@@ -3,7 +3,6 @@ import logging
 import os
 from typing import List, Optional, TYPE_CHECKING
 import asyncio
-from duckdb import value
 import pandas as pd
 
 from dotenv import load_dotenv
@@ -209,10 +208,15 @@ class ValueRetrieverPipeline():
             co2_emissions['report_name'] = filename
 
             # Normalize units and add standardized value column
-            co2_emissions = helpers.get_unit_normalization_mapping(
-                co2_emissions, "unit", pipeline_output_flag=True)
-            co2_emissions = helpers.get_value_standardization(
-                co2_emissions, "value", "unit_normalized")
+            normalized_units = helpers.normalize_units(co2_emissions["unit"])
+            normalized_units = helpers.correct_ambiguous_mt(
+                co2_emissions["unit"], normalized_units,
+                co2_emissions["value"], co2_emissions["extracted_scope_from_llm"])
+            co2_emissions["unit_normalized"] = [n.unit for n in normalized_units]
+            co2_emissions["unit_normalization_method"] = [
+                n.method for n in normalized_units]
+            co2_emissions["standardized_value"] = helpers.standardize_values(
+                co2_emissions["value"], co2_emissions["unit_normalized"])
 
             resp_summary = pd.DataFrame({
                 'report_name': [filename for _ in doc_relevant_pages],

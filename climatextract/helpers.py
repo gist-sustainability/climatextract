@@ -10,6 +10,8 @@ import re
 import json
 import math
 import bisect
+from collections.abc import Iterable
+from dataclasses import dataclass
 from functools import lru_cache
 from itertools import accumulate
 
@@ -428,11 +430,16 @@ def compute_substring_probability(match_obj, group_num: int, log_blocks) -> floa
     return None
 
 
-def get_unit_normalization_mapping(df: pd.DataFrame,
-                                   unit_col_name: str,
-                                   pipeline_output_flag: bool,
-                                   unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH) -> pd.DataFrame:
-    """Add normalized units using the dictionary first and classifier as fallback."""
+@dataclass
+class NormalizedUnit:
+    """A normalized unit and the step that produced it."""
+    unit: str | None    # e.g. "t CO2e", "Unknown", or None if no unit was given
+    method: str | None  # "dictionary" | "classifier" (+ " (corrected from ...)") | None
+
+
+def normalize_units(raw_units: Iterable[str | None],
+                    unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH) -> list[NormalizedUnit]:
+    """Normalize units using the dictionary first and classifier as fallback."""
     unit_normalization_dict = pd.read_csv(unit_normalization_path)
     # Create a mapping/dictionary from `unit_normalization_df`
     unit_mapping = dict(
@@ -440,78 +447,65 @@ def get_unit_normalization_mapping(df: pd.DataFrame,
             unit_normalization_dict["normalized_unit"])
     )
 
-    unit_normalized_col_name = unit_col_name + "_normalized"
-    unit_normalization_method_col_name = unit_col_name + "_normalization_method"
-
     def map_unit(row):
         unit = row
         if pd.isna(unit):  # Case 1: If the unit is NaN
-            return pd.NA, None, pd.NA
+            return None, None, None
         # Case 2: If no unit was extracted
         elif (unit == 'Nothing extracted. No Regex match') or (unit == 'Not specified'):
-            return pd.NA, None, pd.NA
+            return None, None, None
         elif not isinstance(unit, str):
-            return "Unknown", None, pd.NA
+            return "Unknown", None, None
 
         stripped_unit = unit.strip()
         if stripped_unit in unit_mapping:
             return unit_mapping[stripped_unit], None, "dictionary"
         if not stripped_unit:
-            return "Unknown", None, pd.NA
+            return "Unknown", None, None
         return "Unknown", unit, "classifier"
 
-    mapped_units = [map_unit(unit) for unit in df[unit_col_name]]
+    mapped_units = [map_unit(unit) for unit in raw_units]
     unmatched_units = list(dict.fromkeys(
         unit for _, unit, _ in mapped_units if unit is not None
     ))
     predictions = dict(zip(
         unmatched_units, _predict_unit_normalizations(unmatched_units)
     )) if unmatched_units else {}
-    df[unit_normalized_col_name] = [
-        predictions.get(unmatched, normalized)
-        for normalized, unmatched, _ in mapped_units
+    return [
+        NormalizedUnit(predictions.get(unmatched, normalized), method)
+        for normalized, unmatched, method in mapped_units
     ]
-    unit_normalization_methods = [
-        method for _, _, method in mapped_units
-    ]
-    if pipeline_output_flag:
-        required_columns = {"value", "extracted_scope_from_llm"}
-        missing_columns = required_columns.difference(df.columns)
-        if missing_columns:
-            raise ValueError(
-                "Pipeline unit correction requires columns: "
-                + ", ".join(sorted(missing_columns))
-            )
-        corrected_units = []
-        corrected_methods = []
-        for unit, value, scope, normalized, method in zip(
-            df[unit_col_name],
-            df["value"],
-            df["extracted_scope_from_llm"],
-            df[unit_normalized_col_name],
-            unit_normalization_methods,
-        ):
-            if isinstance(normalized, str) and normalized == "Mt CO2e":
-                corrected = _correct_ambiguous_mt_unit(unit, value, scope)
-                if corrected is not None:
-                    normalized = corrected
-                    method = f"{method} (corrected from Mt CO2e to t CO2e)"
-            corrected_units.append(normalized)
-            corrected_methods.append(method)
-        df[unit_normalized_col_name] = corrected_units
-        unit_normalization_methods = corrected_methods
-    df[unit_normalization_method_col_name] = unit_normalization_methods
-
-    return df
 
 
-def get_value_standardization(df: pd.DataFrame,
-                              value_column_name: str,
-                              unit_column_name: str,
-                              unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH) -> pd.DataFrame:
-    """Adds a standardized value column to the df"""
-    standardized_value_column_name = 'standardized_' + value_column_name
-    df[standardized_value_column_name] = pd.NA
+def correct_ambiguous_mt(raw_units: Iterable[str | None],
+                         normalized_units: Iterable[NormalizedUnit],
+                         raw_values: Iterable[float | str | None],
+                         scopes: Iterable[str | None]) -> list[NormalizedUnit]:
+    """Correct 'Mt CO2e' to 't CO2e' where the raw unit is ambiguous and the value is large."""
+    corrected_units = []
+    for unit, value, scope, normalized_unit in zip(
+        raw_units,
+        raw_values,
+        scopes,
+        normalized_units,
+    ):
+        normalized, method = normalized_unit.unit, normalized_unit.method
+        if isinstance(normalized, str) and normalized == "Mt CO2e":
+            corrected = _correct_ambiguous_mt_unit(unit, value, scope)
+            if corrected is not None:
+                normalized = corrected
+                method = f"{method} (corrected from Mt CO2e to t CO2e)"
+        corrected_units.append(NormalizedUnit(normalized, method))
+    return corrected_units
+
+
+def standardize_values(raw_values: Iterable[float | str | None],
+                       normalized_units: Iterable[str | None],
+                       unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH
+                       ) -> list[float | None]:
+    """Returns the raw values multiplied by the factor of their normalized unit"""
+    values = pd.Series(list(raw_values), dtype="object")
+    standardized_values = pd.Series(None, index=values.index, dtype="object")
 
     # Read the unit normalization mapping
     unit_normalization_dict = pd.read_csv(unit_normalization_path)
@@ -521,24 +515,24 @@ def get_value_standardization(df: pd.DataFrame,
             unit_normalization_dict["factor"])
     )
 
-    df['factor'] = df.apply(
-        lambda row: unit_mapping[row[unit_column_name]]
-        if row[unit_column_name] in unit_mapping else pd.NA,
-        axis=1
-    )
+    factors = pd.Series([
+        unit_mapping[unit] if unit in unit_mapping else pd.NA
+        for unit in normalized_units
+    ], dtype="object")
 
     # Create mask where 'value' and 'factor' are both present and numeric
     mask = (
-        df[value_column_name].notna() &
-        df['factor'].notna() &
-        pd.to_numeric(df[value_column_name], errors='coerce').notna() &
-        pd.to_numeric(df['factor'], errors='coerce').notna()
+        values.notna() &
+        factors.notna() &
+        pd.to_numeric(values, errors='coerce').notna() &
+        pd.to_numeric(factors, errors='coerce').notna()
     )
 
     # Perform multiplication where mask is True
-    df.loc[mask, standardized_value_column_name] = (
-        df.loc[mask, value_column_name].astype(
-            float) * df.loc[mask, 'factor'].astype(float)
+    standardized_values[mask] = (
+        values[mask].astype(
+            float) * factors[mask].astype(float)
     )
 
-    return df
+    return [float(value) if valid else None
+            for value, valid in zip(standardized_values, mask)]
