@@ -93,3 +93,14 @@ def test_values_are_multiplied_by_unit_factor():
 ])
 def test_missing_value_or_factor_gives_none(raw_value, normalized_unit):
     assert standardize_values([raw_value], [normalized_unit]) == [None]
+
+
+def test_correct_ambiguous_mt_rejects_inputs_of_different_length():
+    normalized = [NormalizedUnit("Mt CO2e", "dictionary")] * 2
+    with pytest.raises(ValueError):
+        correct_ambiguous_mt(["m t CO2e"] * 2, normalized, [5000], ["1", "1"])
+
+
+def test_standardize_values_rejects_inputs_of_different_length():
+    with pytest.raises(ValueError, match="same length"):
+        standardize_values([1, 2], ["kt CO2e"])

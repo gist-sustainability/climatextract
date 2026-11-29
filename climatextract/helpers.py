@@ -437,15 +437,26 @@ class NormalizedUnit:
     method: str | None  # "dictionary" | "classifier" (+ " (corrected from ...)") | None
 
 
-def normalize_units(raw_units: Iterable[str | None],
-                    unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH) -> list[NormalizedUnit]:
-    """Normalize units using the dictionary first and classifier as fallback."""
+@lru_cache(maxsize=4)
+def _load_unit_dictionary(unit_normalization_path: str) -> tuple[dict, dict]:
+    """Read the unit normalization CSV once and return
+    (raw unit -> normalized unit, normalized unit -> factor)."""
     unit_normalization_dict = pd.read_csv(unit_normalization_path)
-    # Create a mapping/dictionary from `unit_normalization_df`
     unit_mapping = dict(
         zip(unit_normalization_dict["unit"],
             unit_normalization_dict["normalized_unit"])
     )
+    factor_mapping = dict(
+        zip(unit_normalization_dict["normalized_unit"],
+            unit_normalization_dict["factor"])
+    )
+    return unit_mapping, factor_mapping
+
+
+def normalize_units(raw_units: Iterable[str | None],
+                    unit_normalization_path: str = _DEFAULT_UNIT_NORMALIZATION_PATH) -> list[NormalizedUnit]:
+    """Normalize units using the dictionary first and classifier as fallback."""
+    unit_mapping, _ = _load_unit_dictionary(unit_normalization_path)
 
     def map_unit(row):
         unit = row
@@ -488,6 +499,7 @@ def correct_ambiguous_mt(raw_units: Iterable[str | None],
         raw_values,
         scopes,
         normalized_units,
+        strict=True,
     ):
         normalized, method = normalized_unit.unit, normalized_unit.method
         if isinstance(normalized, str) and normalized == "Mt CO2e":
@@ -507,18 +519,16 @@ def standardize_values(raw_values: Iterable[float | str | None],
     values = pd.Series(list(raw_values), dtype="object")
     standardized_values = pd.Series(None, index=values.index, dtype="object")
 
-    # Read the unit normalization mapping
-    unit_normalization_dict = pd.read_csv(unit_normalization_path)
-
-    unit_mapping = dict(
-        zip(unit_normalization_dict["normalized_unit"],
-            unit_normalization_dict["factor"])
-    )
+    _, factor_mapping = _load_unit_dictionary(unit_normalization_path)
 
     factors = pd.Series([
-        unit_mapping[unit] if unit in unit_mapping else pd.NA
+        factor_mapping[unit] if unit in factor_mapping else pd.NA
         for unit in normalized_units
     ], dtype="object")
+    if len(factors) != len(values):
+        raise ValueError(
+            f"raw_values ({len(values)}) and normalized_units ({len(factors)}) "
+            "must have the same length.")
 
     # Create mask where 'value' and 'factor' are both present and numeric
     mask = (
