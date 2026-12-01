@@ -3,6 +3,7 @@
 import contextvars
 import logging
 import os
+import re
 import warnings
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass
@@ -344,6 +345,10 @@ def init_console(verbose: bool = False) -> Console:
 contextvars_filename = contextvars.ContextVar("context_filename", default="-")
 
 
+# Status code in httpx's line, e.g. ... "HTTP/1.1 503 Service Unavailable"
+_HTTP_STATUS = re.compile(r'"HTTP/[\d.]+ (\d{3})\b')
+
+
 def _is_http_error_record(record: logging.LogRecord) -> bool:
     """Keep httpx's line per 4xx/5xx response and our own warnings.
 
@@ -354,12 +359,11 @@ def _is_http_error_record(record: logging.LogRecord) -> bool:
     climatextract logs a warning only when the call has failed after all retries."""
     record.filename = os.path.basename(contextvars_filename.get())
     if record.name.startswith("httpx"):
-        # args are (method, url, http_version, status_code, reason_phrase);
-        # keep the record if httpx ever changes that.
-        try:
-            return record.args[3] >= 400
-        except (TypeError, IndexError, KeyError):
-            return True
+        # Read the status code from the message: LiteLLM's SecretRedactionFilter on the
+        # httpx logger formats the message in advance and clears record.args.
+        # Keep the record if httpx ever changes the format.
+        match = _HTTP_STATUS.search(record.getMessage())
+        return match is None or int(match.group(1)) >= 400
     return record.name.startswith("climatextract") and record.levelno >= logging.WARNING
 
 
