@@ -43,10 +43,10 @@ emb_model = "text-embedding-ada-002"
 # Adjust based on your Azure/OpenAI rate limits and pricing tier and selected reasoning effort.
 # Suggested values per model:
 #   - gpt-4o, gpt-4o-mini, gpt-oss-120b: 25
-#   - gpt-5-chat, gpt-5.2-chat: 8
-#   - gpt-5-nano: 100
+#   - gpt-6-luna: 150, this will generate ~2.7 million tokens/minute (check available quota)
 #   - DeepSeek-V4-Flash-0731: 20-40
 # Higher values = faster processing, but may hit rate limits.
+# Above 150, CPU speed is likely the bottleneck, because python runs single-threaded.
 max_parallel_llm_prompts_running = 100
 
 # Maximum number of concurrent embedding API calls.
