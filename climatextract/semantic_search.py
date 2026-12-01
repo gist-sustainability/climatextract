@@ -115,6 +115,8 @@ class EmbeddingsRepository:
         # Stale whenever pages are added or removed; 
         # requires building/syncing the full-text index, done next.
         self._fts_index_stale = True
+        # BM25 scores of all pages per search term, see _bm25_scores()
+        self._bm25_cache: Dict[str, Dict[str, float]] = {}
         if self.database_existent:
             self.sync_fts_index()
 
@@ -356,6 +358,35 @@ class EmbeddingsRepository:
                     "  DELETE FROM pages WHERE short_file_name NOT IN (SELECT short_file_name FROM pdf_files);"
                     ) from e
         self._fts_index_stale = False
+        self._bm25_cache.clear()
+
+    def _bm25_scores(self, search_term: str) -> Dict[str, float]:
+        """BM25 scores of all pages for search_term, keyed by page id; pages without
+        any search term are missing.
+        
+        match_bm25 scores every page of the database on each call, so one query over all pages costs
+        about as much as one query for the pages of a single PDF."""
+        self.ensure_fts_index()  # clears the cache if the index is rebuilt
+        if search_term not in self._bm25_cache:
+            with self.connection() as con:
+                # Pages with identical text and metadata share an id, so match_bm25
+                # finds several (equal) scores for it; newer DuckDB versions raise
+                # an error then unless this setting is off. SET only applies to
+                # this connection (or cursor), which the with block closes.
+                if con.execute("SELECT count(*) FROM duckdb_settings() "
+                               "WHERE name = 'scalar_subquery_error_on_multiple_rows'").fetchone()[0]:
+                    con.execute("SET scalar_subquery_error_on_multiple_rows = false")
+                rows = con.execute("""
+                    FROM (
+                        SELECT name,
+                            fts_main_pages.match_bm25(name, $searchTerm, fields := 'page_content') AS score
+                        FROM (SELECT DISTINCT name FROM fts_main_pages.docs)
+                    )
+                    SELECT name, score
+                    WHERE score IS NOT NULL
+                """, {"searchTerm": search_term}).fetchall()
+            self._bm25_cache[search_term] = dict(rows)
+        return self._bm25_cache[search_term]
 
     def pdf_vector_search(self,
                           short_file_name: str,
@@ -428,31 +459,26 @@ class EmbeddingsRepository:
         """
         Perform a full-text search  inside "short_file_name" using the FTS extension in DuckDB.
         """
-        self.ensure_fts_index()
+        scores = self._bm25_scores(search_text)
         with self.connection() as con:
-            # Subquery: DuckDB refuses to filter on the match_bm25 alias in the same
-            # SELECT ("expression has side effects").
-            return con.execute("""
-                FROM (
-                    FROM pages
-                    LEFT JOIN pdf_files
-                        ON (pdf_files.short_file_name = pages.short_file_name)
-                    SELECT
-                        pdf_files.complete_file_path,
-                        page_index,
-                        page_label,
-                        page_content,
-                        fts_main_pages.match_bm25(id, $searchTerm, fields := 'page_content') AS similarity
-                    WHERE pages.short_file_name = ($file_name)
-                )
-                WHERE similarity IS NOT NULL
-                ORDER BY similarity DESC
-                LIMIT ($limit)
-            """, {
-                "searchTerm": search_text,
-                "limit": limit,
-                "file_name": short_file_name
-            }).fetch_df()
+            df = con.execute("""
+                FROM pages
+                LEFT JOIN pdf_files
+                    ON (pdf_files.short_file_name = pages.short_file_name)
+                SELECT
+                    pdf_files.complete_file_path,
+                    page_index,
+                    page_label,
+                    page_content,
+                    pages.id AS page_id
+                WHERE pages.short_file_name = ($file_name)
+            """, {"file_name": short_file_name}).fetch_df()
+        df["similarity"] = pd.Series(
+            [scores.get(page_id, np.nan) for page_id in df.pop("page_id")],
+            index=df.index, dtype="float64")
+        return (df.dropna(subset=["similarity"])
+                  .sort_values("similarity", ascending=False)
+                  .head(limit))
 
     def get_pdf_pages_by_indices(self,
                                  short_file_name: str,
@@ -483,11 +509,10 @@ class EmbeddingsRepository:
                                          "bm25_similarity",
                                          "is_adjacent"])
         else:
-            # bm25_similarity needs an up-to-date full-text index
-            self.ensure_fts_index()
+            scores = self._bm25_scores(search_query)
             with self.connection() as con:
                 # Eucledian distance not implmented here
-                return con.execute(f"""
+                df = con.execute(f"""
                     FROM pages
                     LEFT JOIN pdf_files ON (pdf_files.short_file_name = pages.short_file_name)
                     SELECT
@@ -498,7 +523,7 @@ class EmbeddingsRepository:
                         page_content,
                         $search_method AS search_method,
                         array_cosine_similarity(embedding, $searchVector::FLOAT[{embed_dim}]) AS vector_similarity,
-                        fts_main_pages.match_bm25(id, $searchTerm, fields := 'page_content') as bm25_similarity,
+                        pages.id AS bm25_similarity,  -- page id, replaced by its score below
                         pages.page_index NOT IN ({page_indices_str_subset}) AS is_adjacent,
                         pages.embed_created_at AS page_embedding_created_at,
                         $query_embed_created_at AS query_embedding_created_at
@@ -507,10 +532,14 @@ class EmbeddingsRepository:
                 """, {
                     "search_method": search_method,
                     "searchVector": search_vector,
-                    "searchTerm": search_query,
                     "query_embed_created_at": search_embed_created_at,
                     "file_name": short_file_name
                 }).fetch_df()
+            # dict lookups: Series.map(dict) would convert all scores to a Series on each call
+            df["bm25_similarity"] = pd.Series(
+                [scores.get(page_id, np.nan) for page_id in df["bm25_similarity"]],
+                index=df.index, dtype="float64")
+            return df
 
 
 class SearchQuery:
