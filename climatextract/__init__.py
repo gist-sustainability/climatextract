@@ -4,6 +4,7 @@ ClimXtract - Extract CO2 emissions data from PDF sustainability reports.
 Public API:
     extract(pdf_input, enable_mlflow, config_path, verbose) - Extract emissions data
     extract_and_evaluate(pdf_input, gold_standard_path, enable_mlflow, config_path, verbose) - Extract and evaluate
+    create_indicator_spec(indicator, description) - Generate the spec for another indicator than CO2 emissions
 
 Configuration:
     Create a `climatextract.toml` file in your project root to configure the extraction.
@@ -33,6 +34,13 @@ Example:
 
     # Verbose mode with detailed per-PDF output
     results_path = extract("./reports/", verbose=True)
+
+    # Another indicator than CO2 emissions
+    results_path = extract("./reports/", indicator="water withdrawal")
+
+    # Review the indicator's spec before the run
+    spec_path = create_indicator_spec("water withdrawal")  # indicator_specs/water_withdrawal.json
+    results_path = extract("./reports/", indicator_spec=spec_path)
 """
 
 import warnings
@@ -59,8 +67,8 @@ warnings.filterwarnings("ignore", message=".*validate_default.*")
 import pandas as pd
 pd.set_option('future.no_silent_downcasting', True)
 
-from climatextract.main import extract, extract_and_evaluate
+from climatextract.main import extract, extract_and_evaluate, create_indicator_spec
 
 __version__ = "0.3.4"
-__all__ = ["extract", "extract_and_evaluate"]
+__all__ = ["extract", "extract_and_evaluate", "create_indicator_spec"]
 

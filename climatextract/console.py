@@ -92,9 +92,10 @@ class Console:
         self._embedding_task = None
         self._extraction_task = None
 
-    def print_header(self):
-        """Print the ClimXtract header banner."""
-        header_text = f"  ClimXtract v{_get_version()} - CO2 Emissions Extraction"
+    def print_header(self, indicator: Optional[str] = None):
+        """Print the ClimXtract header banner, naming the indicator if it is not CO2 emissions."""
+        subject = f"Indicator Extraction: {indicator}" if indicator else "CO2 Emissions Extraction"
+        header_text = f"  ClimXtract v{_get_version()} - {subject}"
         self._console.print(Panel(header_text, box=box.ROUNDED, padding=(0, 2)))
         self._console.print()
 
