@@ -15,7 +15,7 @@ classifiers = [
 ]
 dependencies = [
     "azure-storage-blob",
-    "duckdb>=1.2.2",
+    "duckdb>=2.0.1",
     "litellm>=1.83,<2",
     # Only the llama-index pieces the code imports. The meta-package pulls in
     # llama-index-llms-openai, whose openai<2 cap conflicts with litellm>=1.83
