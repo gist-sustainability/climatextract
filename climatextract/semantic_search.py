@@ -47,6 +47,10 @@ def _get_parse_pool() -> Executor:
             # macOS) or forkserver would re-run the user's script, which fails
             # without a main guard.
             # Linux: worker processes, always started with fork.
+            # Known weakness: we fork while other threads run (rich, DuckDB, numpy), hence
+            # Python's "use of fork() may lead to deadlocks" warning. Gone with Python 3.14.
+            # Risk is small: workers only run pypdf and plain logging, never touch those
+            # threads' locks; the rich console lock is avoided by _init_parse_worker.
             from concurrent.futures import ProcessPoolExecutor
             import multiprocessing
             _parse_pool = ProcessPoolExecutor(max_workers=workers,

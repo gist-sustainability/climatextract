@@ -16,6 +16,9 @@ from typing import Dict, List, Optional, Any
 
 import mlflow
 import nest_asyncio
+import pandas as pd
+
+pd.set_option('future.no_silent_downcasting', True)
 
 # Apply nest_asyncio to allow asyncio.run() in environments with running event loops (e.g., Jupyter)
 nest_asyncio.apply()
