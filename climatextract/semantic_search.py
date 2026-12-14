@@ -2,7 +2,7 @@
 and provide basic search functionality (vector search, full text search)."""
 
 import asyncio
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import BrokenExecutor, Executor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 import datetime
@@ -24,19 +24,43 @@ from climatextract.llm_embedding_api_bridge import EmbeddingModel
 if TYPE_CHECKING:
     from climatextract.console import Console
 
-# Launch multiple parallel multiple Worker processes for compute-intense work (PDF parsing).
-_parse_pool: Optional[ProcessPoolExecutor] = None
+# Workers for compute-intense work (PDF parsing).
+_parse_pool: Optional[Executor] = None
 
 
-def _get_parse_pool() -> ProcessPoolExecutor:
+def _get_parse_pool() -> Executor:
     global _parse_pool
     if _parse_pool is None:
-        # process_cpu_count() (Python 3.13+) respects CPU limits/affinity;
-        # leave one core for the main process (embedding I/O, DB writes).
-        cpus = getattr(os, "process_cpu_count", os.cpu_count)() or 1
-        _parse_pool = ProcessPoolExecutor(max_workers=max(1, cpus - 1),
-                                          initializer=_init_parse_worker)
+        # Workaround, different per platform. Worker processes started with spawn
+        # (Windows, macOS) or forkserver (Linux default from Python 3.14) re-run the
+        # user's script, which fails without an `if __name__ == "__main__":` guard.
+        # InterpreterPoolExecutor (Python 3.14+) would parse in parallel on every
+        # platform without a guard, but does not work yet: pypdf needs cryptography
+        # for AES-encrypted PDFs, which cannot load in subinterpreters.
+        if sys.platform == "linux":
+            from concurrent.futures import ProcessPoolExecutor
+            import multiprocessing
+            # Linux: worker processes, always started with fork.
+            # process_cpu_count() (Python 3.13+) respects CPU limits/affinity;
+            # leave one core for the main process (embedding I/O, DB writes).
+            cpus = getattr(os, "process_cpu_count", os.cpu_count)() or 1
+            _parse_pool = ProcessPoolExecutor(max_workers=max(1, cpus - 1),
+                                              initializer=_init_parse_worker,
+                                              mp_context=multiprocessing.get_context("fork"))
+        else:
+            # Windows and macOS have no safe fork: parse in one thread of the main process
+            # (keeps the event loop free; more threads would not parse faster).
+            from concurrent.futures import ThreadPoolExecutor
+            _parse_pool = ThreadPoolExecutor(max_workers=1)
     return _parse_pool
+
+
+def _reset_parse_pool(broken: Executor) -> None:
+    """Drop a pool whose worker died, so the next parse starts a new one."""
+    global _parse_pool
+    if _parse_pool is broken:
+        broken.shutdown(wait=False)
+        _parse_pool = None
 
 
 def _init_parse_worker() -> None:
@@ -112,13 +136,10 @@ class EmbeddingsRepository:
         self.database_existent = False
         # Check if database exists (sets self.database_existent)
         self.database_exists()
-        # Stale whenever pages are added or removed; 
-        # requires building/syncing the full-text index, done next.
-        self._fts_index_stale = True
+        # True whenever pdfs are added or removed, before rebuidling the fts_index. None: not checked yet.
+        self._fts_index_stale: Optional[bool] = None
         # BM25 scores of all pages per search term, see _bm25_scores()
         self._bm25_cache: Dict[str, Dict[str, float]] = {}
-        if self.database_existent:
-            self.sync_fts_index()
 
     def database_exists(self) -> bool:
         """Checks if a file named 'database_name' already exists."""
@@ -319,14 +340,15 @@ class EmbeddingsRepository:
 
     def sync_fts_index(self) -> None:
         """Check the database: rebuild the full-text search index if it is missing
-        or does not cover every row of the pages table (e.g. an earlier run added
-        PDFs but never ran a full-text search)."""
+        or does not cover exactly the pages in the pages table (e.g. an earlier run
+        added PDFs but never ran a full-text search)."""
         with self.connection() as con:
             try:
-                indexed = con.execute(
-                    "SELECT COUNT(*) FROM fts_main_pages.docs").fetchone()[0]
-                pages = con.execute("SELECT COUNT(*) FROM pages").fetchone()[0]
-                in_sync = indexed == pages
+                in_sync = con.execute("""
+                    SELECT (SELECT COUNT(*) FROM fts_main_pages.docs) = (SELECT COUNT(*) FROM pages)
+                       AND NOT EXISTS (SELECT 1 FROM pages
+                                       WHERE id NOT IN (SELECT name FROM fts_main_pages.docs))
+                """).fetchone()[0]
             except duckdb.CatalogException:
                 in_sync = False  # no index yet
         if in_sync:
@@ -336,8 +358,11 @@ class EmbeddingsRepository:
 
     def ensure_fts_index(self) -> None:
         """Rebuild the full-text search index if pages were added or removed
-        since it was last built (cheap when nothing changed: no database access)."""
-        if self._fts_index_stale:
+        since it was last built (cheap when nothing changed: no database access).
+        The first call checks the database."""
+        if self._fts_index_stale is None:
+            self.sync_fts_index()
+        elif self._fts_index_stale:
             self._rebuild_fts_index()
 
     def _rebuild_fts_index(self) -> None:
@@ -761,10 +786,7 @@ class Pdfdoc:
             # return True
         else:
             try:
-                # PDF parsing is CPU-bound: run it in a worker process so it
-                # does not block the event loop and uses all CPU cores.
-                pages_nodes = await asyncio.get_running_loop().run_in_executor(
-                    _get_parse_pool(), Pdfdoc._load_raw_text_pagewise_from_pdf, self.filename)
+                pages_nodes = await self._parse_in_pool()
             except Exception as e:
                 # print(f"Fehler beim Laden von {self.filename}: {str(e)}")
                 self._handle_problematic_pdf(str(e))
@@ -840,6 +862,23 @@ class Pdfdoc:
         """Remove this PDF file from the database."""
         self._repository.remove_pdf(self.short_filename)
 
+    async def _parse_in_pool(self):
+        """Parse this PDF in the worker pool.
+
+        PDF parsing is CPU-bound: a worker process keeps the event loop free
+        and uses all CPU cores. A worker that dies (e.g. killed for lack of
+        memory) breaks the whole pool, so parsing is retried once on a new pool."""
+        loop = asyncio.get_running_loop()
+        for attempt in range(2):
+            pool = _get_parse_pool()
+            try:
+                return await loop.run_in_executor(
+                    pool, Pdfdoc._load_raw_text_pagewise_from_pdf, self.filename)
+            except BrokenExecutor:
+                _reset_parse_pool(pool)
+                if attempt == 1:
+                    raise
+
     @staticmethod
     def _load_raw_text_pagewise_from_pdf(filename: str):
         """
@@ -859,6 +898,7 @@ class Pdfdoc:
         # https://github.com/run-llama/llama_index/tree/main/llama-index-integrations/readers/llama-index-readers-file
         """
         pdf = pypdf.PdfReader(filename)
+        page_labels = pdf.page_labels
         pages_nodes = []
         for page_index, page in enumerate(pdf.pages):
             try:
@@ -869,7 +909,7 @@ class Pdfdoc:
                 logging.getLogger(__name__).warning(
                     "PdfReader cannot read page %s of %s: %s", page_index, filename, e)
                 page_text = "pypdf.PdfReader cannot read page"
-            metadata = {"page_label": pdf.page_labels[page_index],
+            metadata = {"page_label": page_labels[page_index],
                         "file_name": os.path.basename(filename)}
             # strip(): the SentenceSplitter removed leading/trailing whitespace
             pages_nodes.append(ParsedPage(text=page_text.strip(), metadata=metadata))
