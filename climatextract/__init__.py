@@ -37,6 +37,7 @@ Example:
 
 import warnings
 import os
+import sys
 
 # Disable MLflow artifact upload progress bar
 os.environ["MLFLOW_ENABLE_ARTIFACTS_PROGRESS_BAR"] = "false"
@@ -55,11 +56,22 @@ warnings.filterwarnings("ignore", message=".*mlflow.tracing.*")
 # pydantic 2.12+. Harmless, will self-resolve when llama-index updates.
 warnings.filterwarnings("ignore", message=".*validate_default.*")
 
-# Now import pandas and set option
-import pandas as pd
-pd.set_option('future.no_silent_downcasting', True)
 
-from climatextract.main import extract, extract_and_evaluate
+def _in_subinterpreter() -> bool:
+    """True in a PDF parse worker (Python 3.14+), see semantic_search._get_parse_pool."""
+    if sys.version_info < (3, 14):
+        return False
+    from concurrent import interpreters
+    return interpreters.get_current() != interpreters.get_main()
+
+
+# A subinterpreter cannot load numpy or pandas. It needs only climatextract.pdf_reader.
+if not _in_subinterpreter():
+    # Now import pandas and set option
+    import pandas as pd
+    pd.set_option('future.no_silent_downcasting', True)
+
+    from climatextract.main import extract, extract_and_evaluate
 
 __version__ = "0.3.4"
 __all__ = ["extract", "extract_and_evaluate"]

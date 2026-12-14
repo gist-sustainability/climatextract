@@ -16,10 +16,10 @@ import tiktoken
 import pandas as pd
 import numpy as np
 
-import pypdf
 import duckdb
 
 from climatextract.llm_embedding_api_bridge import EmbeddingModel
+from climatextract.pdf_reader import load_raw_text_pagewise_from_pdf
 
 if TYPE_CHECKING:
     from climatextract.console import Console
@@ -31,20 +31,25 @@ _parse_pool: Optional[Executor] = None
 def _get_parse_pool() -> Executor:
     global _parse_pool
     if _parse_pool is None:
-        # Workaround, different per platform. Worker processes started with spawn
-        # (Windows, macOS) or forkserver (Linux default from Python 3.14) re-run the
-        # user's script, which fails without an `if __name__ == "__main__":` guard.
-        # InterpreterPoolExecutor (Python 3.14+) would parse in parallel on every
-        # platform without a guard, but does not work yet: pypdf needs cryptography
-        # for AES-encrypted PDFs, which cannot load in subinterpreters.
-        if sys.platform == "linux":
+        # process_cpu_count() (Python 3.13+) respects CPU limits/affinity;
+        # leave one core for the main process (embedding I/O, DB writes).
+        cpus = getattr(os, "process_cpu_count", os.cpu_count)() or 1
+        workers = max(1, cpus - 1)
+        if sys.version_info >= (3, 14):
+            # Python 3.14+, every platform: one subinterpreter per worker. Unlike 
+            # worker processes, subinterpreters do not re-run the
+            # user's script, so it needs no `if __name__ == "__main__":` guard.
+            # The parse code (climatextract.pdf_reader) imports only pypdf.
+            from concurrent.futures import InterpreterPoolExecutor
+            _parse_pool = InterpreterPoolExecutor(max_workers=workers)
+        elif sys.platform == "linux":
+            # Workaround before Python 3.14. Worker processes started with spawn (Windows,
+            # macOS) or forkserver would re-run the user's script, which fails
+            # without a main guard.
+            # Linux: worker processes, always started with fork.
             from concurrent.futures import ProcessPoolExecutor
             import multiprocessing
-            # Linux: worker processes, always started with fork.
-            # process_cpu_count() (Python 3.13+) respects CPU limits/affinity;
-            # leave one core for the main process (embedding I/O, DB writes).
-            cpus = getattr(os, "process_cpu_count", os.cpu_count)() or 1
-            _parse_pool = ProcessPoolExecutor(max_workers=max(1, cpus - 1),
+            _parse_pool = ProcessPoolExecutor(max_workers=workers,
                                               initializer=_init_parse_worker,
                                               mp_context=multiprocessing.get_context("fork"))
         else:
@@ -74,16 +79,6 @@ def _init_parse_worker() -> None:
     root_logger = logging.getLogger()
     root_logger.handlers.clear()
     root_logger.addHandler(logging.StreamHandler(sys.__stderr__))
-
-
-@dataclass
-class ParsedPage:
-    """Text and metadata (page_label, file_name) of one PDF page, as parsed from the file."""
-    text: str
-    metadata: Dict[str, str]
-
-    def get_text(self) -> str:
-        return self.text
 
 
 class Page:
@@ -754,7 +749,7 @@ class Pdfdoc:
             # if hasattr(embed_model, 'token_counter'):
             #     print(f"Counting tokens for existing PDF content...")
             #     # Load the same way we would for new content to count tokens
-            #     pages_nodes = self._load_raw_text_pagewise_from_pdf(self.filename)
+            #     pages_nodes = load_raw_text_pagewise_from_pdf(self.filename)
 
             #     total_tokens = 0
             #     for node in pages_nodes:
@@ -845,56 +840,19 @@ class Pdfdoc:
     async def _parse_in_pool(self):
         """Parse this PDF in the worker pool.
 
-        PDF parsing is CPU-bound: a worker process keeps the event loop free
-        and uses all CPU cores. A worker that dies (e.g. killed for lack of
+        PDF parsing is CPU-bound: workers (subinterpreters or processes) keep
+        the event loop free and use all CPU cores. A worker that dies (e.g. killed for lack of
         memory) breaks the whole pool, so parsing is retried once on a new pool."""
         loop = asyncio.get_running_loop()
         for attempt in range(2):
             pool = _get_parse_pool()
             try:
                 return await loop.run_in_executor(
-                    pool, Pdfdoc._load_raw_text_pagewise_from_pdf, self.filename)
+                    pool, load_raw_text_pagewise_from_pdf, self.filename)
             except BrokenExecutor:
                 _reset_parse_pool(pool)
                 if attempt == 1:
                     raise
-
-    @staticmethod
-    def _load_raw_text_pagewise_from_pdf(filename: str):
-        """
-        Load PDF file: one ParsedPage per page, in page order.
-
-        Same text and metadata as the earlier llama-index code (PDFReader, then
-        SentenceSplitter in an IngestionPipeline), so stored pages and page ids
-        do not change. But a page whose text pypdf cannot extract does not
-        discard the whole PDF: it stays in the list with a placeholder text,
-        so that page indices still match the PDF.
-
-        # this code is a copy of the earlier llama-index code, but it didn's support pagewise errors.
-        # from llama_index.readers.file import PDFReader
-        # from llama_index.core.node_parser import SentenceSplitter
-        # from llama_index.core.ingestion import IngestionPipeline
-        # we might want to try to use reader integrations directly, so only importing the following?
-        # https://github.com/run-llama/llama_index/tree/main/llama-index-integrations/readers/llama-index-readers-file
-        """
-        pdf = pypdf.PdfReader(filename)
-        page_labels = pdf.page_labels
-        pages_nodes = []
-        for page_index, page in enumerate(pdf.pages):
-            try:
-                page_text = page.extract_text()
-                # Accept only valid UTF-8 characters, replace invalid ones with `?`
-                page_text = page_text.encode("utf-8", "replace").decode("utf-8")
-            except Exception as e:
-                logging.getLogger(__name__).warning(
-                    "PdfReader cannot read page %s of %s: %s", page_index, filename, e)
-                page_text = "pypdf.PdfReader cannot read page"
-            metadata = {"page_label": page_labels[page_index],
-                        "file_name": os.path.basename(filename)}
-            # strip(): the SentenceSplitter removed leading/trailing whitespace
-            pages_nodes.append(ParsedPage(text=page_text.strip(), metadata=metadata))
-
-        return pages_nodes
 
     @staticmethod
     def _select_pages_by_similarity(base_df: pd.DataFrame,
