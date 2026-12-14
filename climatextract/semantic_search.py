@@ -10,7 +10,7 @@ from hashlib import sha256
 import logging
 import os
 import sys
-from typing import Any, Dict, List, Optional, TYPE_CHECKING
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, overload
 import tiktoken
 
 import pandas as pd
@@ -266,8 +266,8 @@ class EmbeddingsRepository:
             search_query_in_database = bool(con.fetchall()[0][0])
             return search_query_in_database
 
-    def get_search_query_embedding(self, search_query: str) -> List[float]:
-        """Retrieve the embedding for a given search_query."""
+    def get_search_query_embedding(self, search_query: str) -> List[np.ndarray]:
+        """Retrieve the embeddings stored for a given search_query (one per row)."""
         with self.connection() as con:
             res = con.execute(
                 "SELECT embedding FROM search_query_embeddings WHERE search_query = ?",
@@ -275,7 +275,7 @@ class EmbeddingsRepository:
             ).fetch_df()
             return res["embedding"].tolist()
 
-    def get_search_query_embedding_creation_date(self, search_query: str) -> str:
+    def get_search_query_embedding_creation_date(self, search_query: str) -> List[str]:
         """Retrieve the creation date for a given search_query embedding."""
         with self.connection() as con:
             res = con.execute(
@@ -342,11 +342,12 @@ class EmbeddingsRepository:
         added PDFs but never ran a full-text search)."""
         with self.connection() as con:
             try:
-                in_sync = con.execute("""
+                row = con.execute("""
                     SELECT (SELECT COUNT(*) FROM fts_main_pages.docs) = (SELECT COUNT(*) FROM pages)
                        AND NOT EXISTS (SELECT 1 FROM pages
                                        WHERE id NOT IN (SELECT name FROM fts_main_pages.docs))
-                """).fetchone()[0]
+                """).fetchone()
+                in_sync = bool(row and row[0])
             except duckdb.CatalogException:
                 in_sync = False  # no index yet
         if in_sync:
@@ -498,7 +499,7 @@ class EmbeddingsRepository:
 
         if page_indices_str == "":
             logging.getLogger(__name__).warning("No pages found for %s. Returning empty dataframe.", short_file_name)
-            return pd.DataFrame(columns=["complete_file_path",
+            return pd.DataFrame(columns=["complete_file_path",  # type: ignore
                                          "short_file_name",
                                          "page_index",
                                          "page_label",
@@ -563,7 +564,7 @@ class SearchQuery:
             self._embedding = embed_model.get_embeddings(
                 [self._search_query])[0]
             self._embed_model_repr = repr(embed_model)
-            self._embed_created_at = datetime.datetime.now()
+            self._embed_created_at = str(datetime.datetime.now())
             self._repository.insert_search_query_record(
                 self._search_query, self._embedding, self._embed_model_repr, self._embed_created_at)
             return True
@@ -631,11 +632,19 @@ class Pdfdoc:
         _, self.short_filename = os.path.split(self.filename)
         self._repository = repository
 
+    @overload
+    def retrieve_relevant_pages(self, search_query: SearchQuery, params,
+                                return_df: Literal[False] = False) -> List[Page]: ...
+
+    @overload
+    def retrieve_relevant_pages(self, search_query: SearchQuery, params,
+                                return_df: Literal[True]) -> pd.DataFrame: ...
+
     def retrieve_relevant_pages(self,
                                 search_query: SearchQuery,
                                 params,
                                 return_df: bool = False
-                                ) -> pd.DataFrame:
+                                ) -> pd.DataFrame | List[Page]:
         """Retrieve the most relevant pages from this PDF file.
 
         Retrieval strategy:
@@ -811,7 +820,7 @@ class Pdfdoc:
 
             # Save results
             embed_model_repr = repr(embed_model)
-            embed_created_at = datetime.datetime.now()
+            embed_created_at = str(datetime.datetime.now())
             self._repository.persist_pdf_with_pages_in_database(
                 pages_nodes, embeddings, embed_model_repr, embed_created_at)
 
@@ -919,10 +928,10 @@ class Pdfdoc:
             selected = ranked.head(min_pages)
         return selected
 
-    def _find_adjacent_pages(self, selected_pages: pd.DataFrame, context_window: int) -> str:
+    def _find_adjacent_pages(self, selected_pages: pd.DataFrame, context_window: int) -> List[int]:
         """
         For each page in selected_pages, add the pages around it (± context_window).
-        Return a comma-separated string of indices to retrieve.
+        Return a list of the page indices to retrieve.
         """
         if selected_pages.empty:
             return []
@@ -937,22 +946,7 @@ class Pdfdoc:
 
     def _transform_df2pages(self, df: pd.DataFrame) -> List[Page]:
         """Map query results in a DataFrame to a list of Page objects."""
-        pages = []
-        for row in df.itertuples():
-            data = {"complete_file_path": row.complete_file_path,
-                    "short_file_name": row.short_file_name,
-                    "page_index": row.page_index,
-                    "page_label": row.page_label,
-                    "page_content": row.page_content,
-                    "search_method": row.search_method,
-                    "vector_similarity": row.vector_similarity,
-                    "bm25_similarity": row.bm25_similarity,
-                    "is_adjacent": row.is_adjacent,
-                    "page_embedding_created_at": row.page_embedding_created_at,
-                    "query_embedding_created_at": row.query_embedding_created_at}
-            page = Page(data)
-            pages.append(page)
-        return pages
+        return [Page(row) for row in df.to_dict("records")]
 
 
 if __name__ == "__main__":
@@ -981,7 +975,7 @@ if __name__ == "__main__":
     embeddings_repo = EmbeddingsRepository(
         database_name=semantic_search_params.path_to_embedding_repository)
     embed_model = EmbeddingModel(
-        AzureOpenAIEmbeddingHandler(model=semantic_search_params.emb_model))
+        AzureOpenAIEmbeddingHandler())
 
     search_query = SearchQuery(
         search_query=semantic_search_params.search_query, repository=embeddings_repo)
