@@ -51,6 +51,21 @@ results_path = extract("./reports/", indicator_spec="indicator_specs/water_withd
 | `definition` | What counts as this indicator; used in the extraction prompt |
 | `typical_units` | Example units; used in the extraction prompt |
 | `search_query` | Question used to retrieve the relevant pages |
+| `standard` | File name of the standard the definition is based on, if any |
+
+---
+
+## Base the Definition on a Standard
+
+Without further input, the LLM defines the indicator from what it remembers of the ESRS. That can be an older version than the one in force. To base the definition on the text of a standard instead, pass its PDF:
+
+```python
+spec_path = create_indicator_spec("water consumption", standard="standards/esrs_2026.pdf")
+```
+
+The pages of the PDF that cover the indicator are selected (by embedding similarity and by keywords) and given to the LLM, which is told to define the indicator from them and to cite the requirement as numbered there. If the selected pages do not cover the indicator, the definition says so. The PDF is embedded on the first call of a Python session, which takes about 15 seconds for a document of 160 pages; later calls in the same session reuse it.
+
+`standard` is only available in `create_indicator_spec()`; `extract(indicator=...)` always defines the indicator from memory.
 
 ---
 

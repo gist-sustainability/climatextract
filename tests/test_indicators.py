@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from climatextract import create_indicator_spec, extract
+from climatextract.indicators import standard
 from climatextract.indicators.prompt import IndicatorPrompt
 from climatextract.indicators.spec import (
     IndicatorSpec,
@@ -39,8 +40,17 @@ class FakeLlm:
     def __init__(self, content):
         self.content = content
 
-    def run_llm(self, _prompt):
+    def run_llm(self, prompt):
+        self.prompt = prompt
         return {"content": self.content, "logprobs": None}, None
+
+
+class FakeEmbedModel:
+    """Embeds only the indicator name and texts saying "withdrawn" as similar to each other."""
+
+    def get_embeddings(self, texts):
+        return [[1.0, 0.0] if text == "water withdrawal" or "withdrawn" in text else [0.0, 1.0]
+                for text in texts]
 
 
 def test_spec_is_generated_from_llm_reply_and_can_be_saved_and_loaded(tmp_path):
@@ -101,6 +111,31 @@ def test_long_format_has_one_row_per_extracted_value():
         "report_id": "a.pdf", "year": 2021, "indicator": "water withdrawal",
         "value_raw": 1200.5, "value_score": 0.9, "unit_raw": "m3", "unit_score": 0.8,
         "extraction_context": "withdrawal 1,200.5 m3", "page": "12"}]
+
+
+def test_standard_pages_are_selected_by_meaning_and_by_keyword(monkeypatch):
+    """A glossary page shares the indicator's words but not its meaning; both kinds are kept."""
+    monkeypatch.setattr(standard, "PAGES_BY_MEANING", 1)
+    monkeypatch.setattr(standard, "PAGES_BY_KEYWORD", 1)
+    pages = ["Contents", "Total water withdrawn shall be disclosed.",
+             "Glossary. Water discharge: effluents. Water withdrawal: water drawn in.", "Annex"]
+
+    text = standard.Standard(pages).text_for("water withdrawal", FakeEmbedModel())
+
+    assert text == f"[Page 2]\n{pages[1]}\n\n[Page 3]\n{pages[2]}"
+
+
+def test_standard_text_goes_into_the_spec_prompt():
+    """With a standard, the LLM is given its pages; the spec records which standard."""
+    llm = FakeLlm('{"definition": "d", "search_query": "q"}')
+
+    spec = generate_indicator_spec("water withdrawal", None, llm, "[Page 2]\nPAGE TEXT",
+                                   standard="esrs.pdf")
+
+    assert "STANDARD TEXT" in llm.prompt and "PAGE TEXT" in llm.prompt
+    assert spec.standard == "esrs.pdf"
+    generate_indicator_spec("water withdrawal", None, llm)
+    assert "STANDARD TEXT" not in llm.prompt and "<<" not in llm.prompt
 
 
 def test_extract_rejects_spec_together_with_indicator_name():

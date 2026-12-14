@@ -48,8 +48,19 @@ DESCRIPTION: none provided
   "search_query": "What total water withdrawal did the company or group report for each year in cubic metres, megalitres, or another volume unit?"
 }
 
-INDICATOR: "<<NAME>>"
+<<STANDARD>>INDICATOR: "<<NAME>>"
 DESCRIPTION: <<DESCRIPTION>>
+"""
+
+STANDARD_BLOCK = """\
+STANDARD TEXT
+Below are pages of the reporting standard to use, selected by a search for the
+indicator name. Base the definition on this text, including its glossary entries,
+and cite the requirement as it is numbered there. If these pages do not cover the
+metric, say so in the definition.
+
+<<PAGES>>
+
 """
 
 
@@ -65,6 +76,7 @@ class IndicatorSpec(BaseModel):
     typical_units: List[str] = Field(default_factory=list)
     search_query: str
     description: Optional[str] = None
+    standard: Optional[str] = None
 
 
 def spec_path_for(name: str) -> Path:
@@ -85,25 +97,33 @@ def load_indicator_spec(path) -> IndicatorSpec:
     return IndicatorSpec.model_validate_json(Path(path).read_text(encoding="utf-8"))
 
 
-def generate_indicator_spec(name: str, description: Optional[str], llm) -> IndicatorSpec:
+def generate_indicator_spec(name: str, description: Optional[str], llm,
+                            standard_text: Optional[str] = None,
+                            standard: Optional[str] = None) -> IndicatorSpec:
     """Ask the LLM for the definition, typical units and search query of an indicator.
 
     Args:
         name: Indicator name, e.g. "water withdrawal".
         description: Optional clarification of what is meant.
         llm: The ``Llm`` wrapper that is also used for extraction.
+        standard_text: Pages of a reporting standard to base the definition on.
+                       Without it, the LLM defines the indicator from memory.
+        standard: Name of the standard's file, kept in the spec for reference.
     """
     name = name.strip()
     if not name:
         raise ValueError("indicator must be a non-empty name.")
     description = description.strip() if description and description.strip() else None
 
+    standard_block = STANDARD_BLOCK.replace("<<PAGES>>", standard_text) if standard_text else ""
     prompt = (META_PROMPT
               .replace("<<NAME>>", name)
-              .replace("<<DESCRIPTION>>", description or "none provided"))
+              .replace("<<DESCRIPTION>>", description or "none provided")
+              .replace("<<STANDARD>>", standard_block))
     response, error = llm.run_llm(prompt)
     if error is not None:
         raise RuntimeError(f"Could not generate the indicator spec: {error}") from error
 
     generated = extract_json_object(response.get("content", ""))
-    return IndicatorSpec(**{**generated, "name": name, "description": description})
+    return IndicatorSpec(**{**generated, "name": name, "description": description,
+                            "standard": standard})

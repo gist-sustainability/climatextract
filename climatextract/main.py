@@ -34,6 +34,7 @@ from climatextract.evaluator import evaluate
 import climatextract.semantic_search as semantic_search
 import climatextract.prompts_with_prompt_parsers as prompts_with_prompt_parsers
 from climatextract.indicators.prompt import IndicatorPrompt
+from climatextract.indicators.standard import load_standard
 from climatextract.indicators.spec import (
     generate_indicator_spec,
     load_indicator_spec,
@@ -173,6 +174,8 @@ def create_indicator_spec(
     config_path: str = "climatextract.toml",
     *,
     llm: LlmHandler | None = None,
+    embedder: EmbeddingModelHandler | None = None,
+    standard: str | None = None,
     overwrite: bool = False,
 ) -> str:
     """
@@ -188,6 +191,11 @@ def create_indicator_spec(
         description: Optional clarification of what ``indicator`` means.
         config_path: Path to config file. Defaults to "climatextract.toml".
         llm: An ``LlmHandler``. If None, a default Azure AI Foundry handler is used.
+        embedder: An ``EmbeddingModelHandler``, only used with ``standard``. If None,
+                  a default Azure AI Foundry handler is used.
+        standard: Path to the PDF of a reporting standard, e.g. the ESRS. The LLM
+                  then bases the definition on the pages of this PDF that cover the
+                  indicator. If None, it defines the indicator from memory.
         overwrite: Replace an existing spec file for this indicator. Defaults to
                    False, so that an edited spec is not lost.
 
@@ -204,7 +212,16 @@ def create_indicator_spec(
     _runtime_config.set_current(experiment_params)
     if llm is None:
         llm = _default_llm_handler(experiment_params)
-    spec = generate_indicator_spec(indicator, description, Llm(llm))
+
+    standard_text = None
+    if standard is not None:
+        if embedder is None:
+            embedder = _default_embedding_handler(experiment_params)
+        standard_text = load_standard(standard).text_for(indicator, EmbeddingModel(embedder))
+
+    spec = generate_indicator_spec(
+        indicator, description, Llm(llm), standard_text,
+        standard=Path(standard).name if standard is not None else None)
     save_indicator_spec(spec, spec_path)
     return str(spec_path)
 
