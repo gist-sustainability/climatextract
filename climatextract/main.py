@@ -577,6 +577,10 @@ def _load_config(config_path: str = "climatextract.toml", check_dependencies: bo
 
     config_file = Path(config_path)
     if not config_file.exists():
+        logger.warning(
+            "Config file %s not found, using built-in defaults. Copy "
+            "climatextract.example.toml to climatextract.toml to configure the run.",
+            config_path)
         return config_params, experiment_params, output_dir, mlflow_config, datalake_config
 
     with open(config_file, "rb") as f:
