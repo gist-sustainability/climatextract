@@ -367,19 +367,29 @@ class EmbeddingsRepository:
         """Rebuild the full-text search index over the whole pages table."""
         with self.connection() as con:
             try:
+                con.execute("SELECT 1 FROM fts_main_pages.docs LIMIT 0")
+                has_previous_index = True
+            except duckdb.CatalogException:
+                has_previous_index = False
+            try:
                 con.execute(
                     """PRAGMA create_fts_index('pages', 'id', 'page_content', overwrite=1);""")
             except duckdb.OutOfMemoryException as e:
+                if has_previous_index:
+                    recovery = (
+                        "The previous search index remains unchanged. "
+                        "Remove the new entries from the database or build the index on a machine with more RAM. "
+                        "To remove all PDFs added since the last index build, run in DuckDB:\n"
+                        "  DELETE FROM pdf_files WHERE short_file_name IN (SELECT short_file_name FROM pages "
+                        "WHERE id NOT IN (SELECT name FROM fts_main_pages.docs));\n"
+                        "  DELETE FROM pages WHERE short_file_name NOT IN (SELECT short_file_name FROM pdf_files);")
+                else:
+                    recovery = (
+                        "No search index exists yet. Build it on a machine with more RAM, "
+                        "or split the PDFs across smaller databases.")
                 raise duckdb.OutOfMemoryException(
-                    f"Not enough RAM to rebuild the full-text search index of {self.database_name} "
-                    "(DuckDB may use at most 40% of RAM). The previous search index remains "
-                    "unchanged. "
-                    "Remove the new entries from the database or build the index on a machine with more RAM. "
-                    "To remove all PDFs added since the last index build, run in DuckDB:\n"
-                    "  DELETE FROM pdf_files WHERE short_file_name IN (SELECT short_file_name FROM pages "
-                    "WHERE id NOT IN (SELECT name FROM fts_main_pages.docs));\n"
-                    "  DELETE FROM pages WHERE short_file_name NOT IN (SELECT short_file_name FROM pdf_files);"
-                    ) from e
+                    f"Not enough RAM to build the full-text search index of {self.database_name} "
+                    "(DuckDB may use at most 40% of RAM). " + recovery) from e
         self._fts_index_stale = False
 
     def pdf_vector_search(self,
