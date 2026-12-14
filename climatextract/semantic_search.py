@@ -2,7 +2,7 @@
 and provide basic search functionality (vector search, full text search)."""
 
 import asyncio
-from concurrent.futures import Executor
+from concurrent.futures import BrokenExecutor, Executor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 import datetime
@@ -53,6 +53,14 @@ def _get_parse_pool() -> Executor:
             from concurrent.futures import ThreadPoolExecutor
             _parse_pool = ThreadPoolExecutor(max_workers=1)
     return _parse_pool
+
+
+def _reset_parse_pool(broken: Executor) -> None:
+    """Drop a pool whose worker died, so the next parse starts a new one."""
+    global _parse_pool
+    if _parse_pool is broken:
+        broken.shutdown(wait=False)
+        _parse_pool = None
 
 
 def _init_parse_worker() -> None:
@@ -749,10 +757,7 @@ class Pdfdoc:
             # return True
         else:
             try:
-                # PDF parsing is CPU-bound: run it in a worker process so it
-                # does not block the event loop and uses all CPU cores.
-                pages_nodes = await asyncio.get_running_loop().run_in_executor(
-                    _get_parse_pool(), Pdfdoc._load_raw_text_pagewise_from_pdf, self.filename)
+                pages_nodes = await self._parse_in_pool()
             except Exception as e:
                 # print(f"Fehler beim Laden von {self.filename}: {str(e)}")
                 self._handle_problematic_pdf(str(e))
@@ -827,6 +832,23 @@ class Pdfdoc:
     def remove_pdf_from_database(self):
         """Remove this PDF file from the database."""
         self._repository.remove_pdf(self.short_filename)
+
+    async def _parse_in_pool(self):
+        """Parse this PDF in the worker pool.
+
+        PDF parsing is CPU-bound: a worker process keeps the event loop free
+        and uses all CPU cores. A worker that dies (e.g. killed for lack of
+        memory) breaks the whole pool, so parsing is retried once on a new pool."""
+        loop = asyncio.get_running_loop()
+        for attempt in range(2):
+            pool = _get_parse_pool()
+            try:
+                return await loop.run_in_executor(
+                    pool, Pdfdoc._load_raw_text_pagewise_from_pdf, self.filename)
+            except BrokenExecutor:
+                _reset_parse_pool(pool)
+                if attempt == 1:
+                    raise
 
     @staticmethod
     def _load_raw_text_pagewise_from_pdf(filename: str):
