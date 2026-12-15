@@ -116,7 +116,7 @@ def extract(
 
             # Log everything to MLflow
             mlflow.log_params(MlflowParams.filter_params(mlflow_params))
-            mlflow.log_params(asdict(config_params))
+            mlflow.log_params(_shorten_filename_list(asdict(config_params)))
             mlflow.log_params(asdict(experiment_params.pipeline_params))
             mlflow.log_params(asdict(experiment_params.semantic_search_params))
             mlflow.log_params(asdict(experiment_params.llm_params))
@@ -210,7 +210,7 @@ def extract_and_evaluate(
 
             # Log everything to MLflow
             mlflow.log_params(MlflowParams.filter_params(mlflow_params))
-            mlflow.log_params(asdict(config_params))
+            mlflow.log_params(_shorten_filename_list(asdict(config_params)))
             mlflow.log_params(asdict(experiment_params.pipeline_params))
             mlflow.log_params(asdict(experiment_params.semantic_search_params))
             mlflow.log_params(asdict(experiment_params.llm_params))
@@ -709,6 +709,15 @@ def _resolve_pdf_input(pdf_input: str | List[str]) -> List[str]:
     else:
         # pdf_input is List[str]
         return pdf_input
+
+
+def _shorten_filename_list(params: Dict[str, Any]) -> Dict[str, Any]:
+    """Replace a long filename list by a note, as Databricks limits param values to 65,535 bytes."""
+    filenames = params["filename_list"]
+    if len(str(filenames)) > 1000:
+        params["filename_list"] = (
+            f"{len(filenames)} files [truncated, full value in the config*.json artifact]")
+    return params
 
 
 def _default_llm_handler(experiment_params: ExperimentParams) -> LlmHandler:
