@@ -342,7 +342,7 @@ def _extract_with_metadata(pdf_input: str | List[str] | None = None,
         llm = _default_llm_handler(experiment_params)
 
     embed_model = EmbeddingModel(embedder)
-    llm = Llm(llm, print_query_duration=False)
+    llm_model = Llm(llm, print_query_duration=False)
 
     search_query = semantic_search.SearchQuery(
         search_query=experiment_params.semantic_search_params.search_query,
@@ -407,7 +407,7 @@ def _extract_with_metadata(pdf_input: str | List[str] | None = None,
         embed_model=embed_model,
         embeddings_repository=embeddings_repo,
         search_query=search_query,
-        llm=llm,
+        llm=llm_model,
         llm_single_prompt=llm_single_prompt,
         console=console
     )
@@ -436,13 +436,13 @@ def _extract_with_metadata(pdf_input: str | List[str] | None = None,
         return None
 
     # Combine usage from LLM + embedding model.
-    llm_costs = llm.create_llm_costs_dict()
+    llm_costs = llm_model.create_llm_costs_dict()
     embed_usage = embed_model.get_usage_counter().get_usage_dict()
     llm_costs["embedding_tokens"] += embed_usage["embedding_tokens"]
     llm_costs["total_llm_costs_in_dollar"] += embed_usage["total_cost_in_dollar"]
 
     # Reset counters so repeated calls in the same process don't accumulate.
-    llm.reset_usage_counter()
+    llm_model.reset_usage_counter()
     embed_model.reset_usage_counter()
 
     # Save results
@@ -538,7 +538,7 @@ def _extract_and_evaluate_with_metadata(
     gs_report_names = set()
     with open(gs_path, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
-        col = "report_name" if "report_name" in reader.fieldnames else None
+        col = "report_name" if "report_name" in (reader.fieldnames or []) else None
         if not col:
             raise ValueError(
                 f"Gold standard at '{gs_path}' missing required 'report_name' column"

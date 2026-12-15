@@ -1,7 +1,7 @@
 import mlflow
 import os
 
-from typing import Dict, List
+from climatextract.params import MlflowParams
 
 # This class is responsible for setting up the MLflow experiment
 
@@ -11,11 +11,11 @@ class Experiment:
     This class is responsible for setting up the MLflow experiment.
     """
 
-    def __init__(self, mlflow_params: Dict[str, str], tracking_uri: str = None):
+    def __init__(self, mlflow_params: MlflowParams, tracking_uri: str):
         self.mlflow_params = mlflow_params
         self.tracking_uri = tracking_uri
 
-    def setup_experiment(self) -> List[str]:
+    def setup_experiment(self) -> None:
         """
         Sets up the MLflow experiment with the given parameters.
         """
