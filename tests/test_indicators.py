@@ -59,7 +59,8 @@ def test_spec_is_generated_from_llm_reply_and_can_be_saved_and_loaded(tmp_path):
     reply = json.dumps({"definition": "All water drawn in.", "typical_units": ["m3"],
                         "search_query": "What water withdrawal was reported?"})
 
-    spec = generate_indicator_spec(" water withdrawal ", "group total", FakeLlm(f"```json\n{reply}\n```"))
+    spec = generate_indicator_spec(" water withdrawal ", "group total",
+                                   FakeLlm(f"```json\n{reply}\n```"))
 
     assert (spec.name, spec.description) == ("water withdrawal", "group total")
     assert spec.definition == "All water drawn in."

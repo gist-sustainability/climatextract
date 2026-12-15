@@ -45,5 +45,5 @@ def _parse(cleaned: str) -> dict:
         elif ch == "}":
             depth -= 1
             if depth == 0:
-                return json.loads(cleaned[start : i + 1])
+                return json.loads(cleaned[start:i + 1])
     raise ValueError("Unbalanced JSON object in LLM response.")
