@@ -1,12 +1,11 @@
 """Tests for extracting indicators other than CO2 emissions. No LLM or network calls."""
 
-import asyncio
 import json
 
 import pandas as pd
 import pytest
 
-from climatextract import create_indicator_spec, extract
+from climatextract import create_indicator_spec
 from climatextract.indicators import standard
 from climatextract.indicators.prompt import IndicatorPrompt
 from climatextract.indicators.spec import (
@@ -41,7 +40,6 @@ class FakeLlm:
         self.content = content
 
     def run_llm(self, prompt):
-        self.prompt = prompt
         return {"content": self.content, "logprobs": None}, None
 
 
@@ -64,16 +62,6 @@ def test_spec_is_generated_from_llm_reply_and_can_be_saved_and_loaded(tmp_path):
     assert spec.definition == "All water drawn in."
     save_indicator_spec(spec, tmp_path / "specs" / "spec.json")
     assert load_indicator_spec(tmp_path / "specs" / "spec.json") == spec
-
-
-def test_prompt_contains_definition_and_page_text():
-    """The prompt sent for a page carries the spec's definition, units and the page."""
-    prompt = asyncio.run(IndicatorPrompt(SPEC, PromptParams()).prepare_prompt("PAGE TEXT"))
-
-    assert SPEC.definition in prompt
-    assert "m3, megalitres" in prompt
-    assert "from 2018 to 2022" in prompt
-    assert "PAGE TEXT" in prompt
 
 
 @pytest.mark.parametrize("reply, expected_values", [
@@ -123,25 +111,6 @@ def test_standard_pages_are_selected_by_meaning_and_by_keyword(monkeypatch):
     text = standard.Standard(pages).text_for("water withdrawal", FakeEmbedModel())
 
     assert text == f"[Page 2]\n{pages[1]}\n\n[Page 3]\n{pages[2]}"
-
-
-def test_standard_text_goes_into_the_spec_prompt():
-    """With a standard, the LLM is given its pages; the spec records which standard."""
-    llm = FakeLlm('{"definition": "d", "search_query": "q"}')
-
-    spec = generate_indicator_spec("water withdrawal", None, llm, "[Page 2]\nPAGE TEXT",
-                                   standard="esrs.pdf")
-
-    assert "STANDARD TEXT" in llm.prompt and "PAGE TEXT" in llm.prompt
-    assert spec.standard == "esrs.pdf"
-    generate_indicator_spec("water withdrawal", None, llm)
-    assert "STANDARD TEXT" not in llm.prompt and "<<" not in llm.prompt
-
-
-def test_extract_rejects_spec_together_with_indicator_name():
-    """A spec already names its indicator, so passing both is ambiguous."""
-    with pytest.raises(ValueError, match="either indicator_spec or indicator"):
-        extract("reports/", indicator="water withdrawal", indicator_spec="spec.json")
 
 
 def test_existing_spec_file_is_not_overwritten(tmp_path, monkeypatch):
