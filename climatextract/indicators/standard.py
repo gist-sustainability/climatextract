@@ -1,14 +1,22 @@
-"""Pages of a reporting standard (a PDF) that say most about one indicator."""
+"""Pages of a reporting standard (a PDF behind a URL) that say most about one indicator."""
 
 from collections import Counter
 from functools import lru_cache
 import math
+from pathlib import Path
 import re
+import tempfile
 from typing import List
+from urllib.request import urlopen
 
 from llama_index.readers.file import PDFReader
 import numpy as np
 
+# The ESRS as amended by Commission Delegated Regulation (EU) 2026/1563 of 3 July 2026,
+# from the EU Publications Office. EUR-Lex does not serve its files to scripts.
+DEFAULT_STANDARD_URL = ("https://publications.europa.eu/resource/cellar/"
+                        "7c16cdc5-b556-11f1-81de-01aa75ed71a1.0006.01/DOC_1")
+DOWNLOAD_TIMEOUT_SECONDS = 120
 PAGES_BY_MEANING = 7
 PAGES_BY_KEYWORD = 3
 EMBEDDING_BATCH_SIZE = 16
@@ -47,13 +55,26 @@ class Standard:
 
 
 @lru_cache(maxsize=None)
-def load_standard(pdf_path: str) -> Standard:
-    """Read a standard from a PDF.
+def load_standard(url: str) -> Standard:
+    """Download a standard, a PDF, and read its pages.
 
-    Cached, so that specs for several indicators embed the standard only once per session.
+    Cached, so that the standard is downloaded and embedded only once per session.
     """
-    reader = PDFReader(return_full_document=False)
-    return Standard([page.text for page in reader.load_data(pdf_path)])
+    if not url.startswith(("http://", "https://")):
+        raise ValueError(f"The standard must be given as a URL, got {url!r}.")
+    try:
+        with urlopen(url, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:
+            content = response.read()
+    except OSError as e:
+        raise RuntimeError(f"Could not download the standard from {url}: {e}") from e
+    if not content.startswith(b"%PDF"):
+        raise ValueError(f"{url} did not return a PDF.")
+
+    with tempfile.TemporaryDirectory() as folder:
+        pdf_path = Path(folder) / "standard.pdf"
+        pdf_path.write_bytes(content)
+        pages = PDFReader(return_full_document=False).load_data(pdf_path)
+    return Standard([page.text for page in pages])
 
 
 def _normalized(vectors) -> np.ndarray:

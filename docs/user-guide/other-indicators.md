@@ -22,7 +22,7 @@ results_path = extract(
 )
 ```
 
-The LLM first writes a spec for the indicator: its definition, typical units and the search query used to find the relevant pages. The definition follows the European Sustainability Reporting Standards (ESRS) where they define the indicator. Values are extracted according to that definition, not according to how a report labels them.
+The LLM first writes a spec for the indicator: its definition, typical units and the search query used to find the relevant pages. The definition is based on the text of the European Sustainability Reporting Standards (ESRS), see [The Standard Behind the Definition](#the-standard-behind-the-definition). Values are extracted according to that definition, not according to how a report labels them.
 
 ---
 
@@ -51,21 +51,25 @@ results_path = extract("./reports/", indicator_spec="indicator_specs/water_withd
 | `definition` | What counts as this indicator; used in the extraction prompt |
 | `typical_units` | Example units; used in the extraction prompt |
 | `search_query` | Question used to retrieve the relevant pages |
-| `standard` | File name of the standard the definition is based on, if any |
+| `standard` | URL of the standard the definition is based on, if any |
 
 ---
 
-## Base the Definition on a Standard
+## The Standard Behind the Definition
 
-Without further input, the LLM defines the indicator from what it remembers of the ESRS. That can be an older version than the one in force. To base the definition on the text of a standard instead, pass its PDF:
+The indicator is defined from the text of a reporting standard. By default this is the ESRS as amended by Commission Delegated Regulation (EU) 2026/1563 of 3 July 2026, downloaded from the EU Publications Office. The pages that cover the indicator are selected (by embedding similarity and by keywords) and given to the LLM, which is told to define the indicator from them and to cite the requirement as numbered there. If the selected pages do not cover the indicator, the definition says so.
+
+The standard is downloaded and embedded on the first call of a Python session, which takes about 15 seconds and needs an internet connection; later calls in the same session reuse it.
+
+To use another standard, pass the URL of its PDF to `create_indicator_spec()`:
 
 ```python
-spec_path = create_indicator_spec("water consumption", standard="standards/esrs_2026.pdf")
+spec_path = create_indicator_spec("water consumption", standard="https://example.org/standard.pdf")
 ```
 
-The pages of the PDF that cover the indicator are selected (by embedding similarity and by keywords) and given to the LLM, which is told to define the indicator from them and to cite the requirement as numbered there. If the selected pages do not cover the indicator, the definition says so. The PDF is embedded on the first call of a Python session, which takes about 15 seconds for a document of 160 pages; later calls in the same session reuse it.
+With `standard=None` the LLM defines the indicator from what it remembers. For the ESRS that can be an older version than the one in force.
 
-`standard` is only available in `create_indicator_spec()`; `extract(indicator=...)` always defines the indicator from memory.
+`extract(indicator=...)` always uses the default standard. For another standard or none, create the spec first and pass it as `indicator_spec`.
 
 ---
 

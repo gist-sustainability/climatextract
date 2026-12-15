@@ -108,7 +108,7 @@ def generate_indicator_spec(name: str, description: Optional[str], llm,
         llm: The ``Llm`` wrapper that is also used for extraction.
         standard_text: Pages of a reporting standard to base the definition on.
                        Without it, the LLM defines the indicator from memory.
-        standard: Name of the standard's file, kept in the spec for reference.
+        standard: URL of the standard, kept in the spec for reference.
     """
     name = name.strip()
     if not name:
