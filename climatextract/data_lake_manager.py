@@ -20,6 +20,10 @@ try:
 except Exception:
     credential = None
 
+# The data lake is searched by file name, so a new file name gives a new database.
+_NEW_DATABASE_HINT = ("To start a new database instead, give embeddings_repository "
+                      "a different file name in the config file.")
+
 
 class DataLakeManager:
     """Manages data lake operations for downloading and preparing required files.
@@ -156,13 +160,15 @@ class DataLakeManager:
         if size_mb > 600:
             logging.getLogger(__name__).warning(
                 "Embedding database in data lake is %.0f MB, too large to download here. "
-                "Download %s/%s manually to %s.",
-                size_mb, container, blob_name, embeddings_db_path)
+                "Download %s/%s manually to %s. %s",
+                size_mb, container, blob_name, embeddings_db_path, _NEW_DATABASE_HINT)
             return False
 
         response = input(f"Download database {blob_name} ({size_mb:.0f} MB) "
                          "from data lake? [y/N] ").strip().lower()
         if response != "y":
+            logging.getLogger(__name__).warning(
+                "Embedding database download declined. %s", _NEW_DATABASE_HINT)
             return False
 
         try:
