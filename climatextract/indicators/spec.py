@@ -82,6 +82,8 @@ class IndicatorSpec(BaseModel):
 def spec_path_for(name: str) -> Path:
     """File in which ``create_indicator_spec`` stores the spec of an indicator."""
     slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+    if not slug:
+        raise ValueError(f"Cannot name a spec file after {name!r}: use letters or digits.")
     return Path(SPEC_DIR) / f"{slug}.json"
 
 

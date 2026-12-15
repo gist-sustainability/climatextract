@@ -93,6 +93,8 @@ def extract(
     if indicator_spec is not None and (indicator or indicator_description):
         raise ValueError(
             "Pass either indicator_spec or indicator (with indicator_description), not both.")
+    if indicator is not None and not indicator.strip():
+        raise ValueError("indicator must be a non-empty name.")
     if indicator_description and not indicator:
         raise ValueError("indicator_description requires indicator.")
 
