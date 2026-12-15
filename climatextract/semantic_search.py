@@ -2,29 +2,87 @@
 and provide basic search functionality (vector search, full text search)."""
 
 import asyncio
+from concurrent.futures import BrokenExecutor, Executor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 import datetime
 from hashlib import sha256
 import logging
-import os.path
-from typing import Any, Dict, List, Optional, TYPE_CHECKING
+import os
+import sys
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, overload
 import tiktoken
 
 import pandas as pd
 import numpy as np
 
-from llama_index.readers.file import PDFReader
-from llama_index.core.node_parser import SentenceSplitter
-from llama_index.core.ingestion import IngestionPipeline
-# we might want to try to use reader integrations directly, so only importing the following?
-# https://github.com/run-llama/llama_index/tree/main/llama-index-integrations/readers/llama-index-readers-file
-
 import duckdb
 
 from climatextract.llm_embedding_api_bridge import EmbeddingModel
+from climatextract.pdf_reader import load_raw_text_pagewise_from_pdf
 
 if TYPE_CHECKING:
     from climatextract.console import Console
+
+# Workers for compute-intense work (PDF parsing).
+_parse_pool: Optional[Executor] = None
+
+
+def _get_parse_pool() -> Executor:
+    global _parse_pool
+    if _parse_pool is None:
+        # process_cpu_count() (Python 3.13+) respects CPU limits/affinity;
+        # leave one core for the main process (embedding I/O, DB writes).
+        cpus = getattr(os, "process_cpu_count", os.cpu_count)() or 1
+        workers = max(1, cpus - 1)
+        if sys.version_info >= (3, 14):
+            # Python 3.14+, every platform: one subinterpreter per worker. Unlike 
+            # worker processes, subinterpreters do not re-run the
+            # user's script, so it needs no `if __name__ == "__main__":` guard.
+            # The parse code (climatextract.pdf_reader) imports only pypdf.
+            from concurrent.futures import InterpreterPoolExecutor
+            _parse_pool = InterpreterPoolExecutor(max_workers=workers)
+        elif sys.platform == "linux":
+            # Workaround before Python 3.14. Worker processes started with spawn (Windows,
+            # macOS) or forkserver would re-run the user's script, which fails
+            # without a main guard.
+            # Linux: worker processes, always started with fork.
+            # Known weakness: we fork while other threads run (rich, DuckDB, numpy), hence
+            # Python's "use of fork() may lead to deadlocks" warning. Gone with Python 3.14.
+            # Risk is small: workers only run pypdf and plain logging, never touch those
+            # threads' locks; the rich console lock is avoided by _init_parse_worker.
+            from concurrent.futures import ProcessPoolExecutor
+            import multiprocessing
+            _parse_pool = ProcessPoolExecutor(max_workers=workers,
+                                              initializer=_init_parse_worker,
+                                              mp_context=multiprocessing.get_context("fork"))
+        else:
+            # Windows and macOS have no safe fork: parse in one thread of the main process
+            # (keeps the event loop free; more threads would not parse faster).
+            from concurrent.futures import ThreadPoolExecutor
+            _parse_pool = ThreadPoolExecutor(max_workers=1)
+    return _parse_pool
+
+
+def _reset_parse_pool(broken: Executor) -> None:
+    """Drop a pool whose worker died, so the next parse starts a new one."""
+    global _parse_pool
+    if _parse_pool is broken:
+        broken.shutdown(wait=False)
+        _parse_pool = None
+
+
+def _init_parse_worker() -> None:
+    """Runs once in each new worker process.
+
+    Forked workers inherit the parent's rich console (its log handler and
+    the sys.stdout/sys.stderr replacements of the progress display). A lock
+    held by the parent at fork time makes the worker hang on its first output
+    (our log messages, pypdf's warnings). Use the plain streams instead."""
+    sys.stdout, sys.stderr = sys.__stdout__, sys.__stderr__
+    root_logger = logging.getLogger()
+    root_logger.handlers.clear()
+    root_logger.addHandler(logging.StreamHandler(sys.__stderr__))
 
 
 class Page:
@@ -73,9 +131,12 @@ class EmbeddingsRepository:
 
     def __init__(self, database_name: str):
         self.database_name = database_name
+        self._con: Optional[duckdb.DuckDBPyConnection] = None
         self.database_existent = False
         # Check if database exists (sets self.database_existent)
         self.database_exists()
+        # True whenever pdfs are added or removed, before rebuidling the fts_index. None: not checked yet.
+        self._fts_index_stale: Optional[bool] = None
 
     def database_exists(self) -> bool:
         """Checks if a file named 'database_name' already exists."""
@@ -91,6 +152,48 @@ class EmbeddingsRepository:
         (which may or may not exist)."""
         return self.database_name
 
+    def _open_connection(self) -> duckdb.DuckDBPyConnection:
+        """Open a new connection. DuckDB may use at most 40% of RAM."""
+        con = duckdb.connect(self.database_name)
+        con.execute("SET memory_limit = '40%'")
+        return con
+
+    @contextmanager
+    def keep_connection_open(self):
+        """Keep a single database connection open for the block: methods called inside reuse it
+        (~0.6 ms per call instead of ~20 ms for opening a new connection)."""
+        if self._con is not None:  # nested block: reuse the outer connection
+            yield
+            return
+        self._con = self._open_connection()
+        try:
+            yield
+        finally:
+            self._con.close()
+            self._con = None
+
+    def connection(self) -> duckdb.DuckDBPyConnection:
+        """Handle for one database call, always used as `with self.connection() as con:`.
+
+        Inside a keep_connection_open() block it is a cursor on the open connection,
+        otherwise a new connection. The `with` closes either one; closing
+        discards an uncommitted transaction."""
+        if self._con is not None:
+            return self._con.cursor()
+        return self._open_connection()
+
+    @contextmanager
+    def transaction(self):
+        """Run whole SQL block as one single transaction: commit on success, rollback on any error."""
+        with self.connection() as con:
+            con.begin()
+            try:
+                yield con
+                con.commit()
+            except BaseException:
+                con.rollback()
+                raise
+
     def create_database(self, embed_dim: int) -> None:
         """Create database schema (tables, indexes) if needed."""
 
@@ -98,7 +201,7 @@ class EmbeddingsRepository:
         if not os.path.exists(database_path):
             os.makedirs(database_path)
 
-        with duckdb.connect(self.database_name) as con:
+        with self.connection() as con:
             # Create the tables only if they don't exist
             con.execute(f"""
                 CREATE TABLE IF NOT EXISTS pages(
@@ -139,7 +242,7 @@ class EmbeddingsRepository:
         """Insert a single record into search_embeddings table."""
 
         if not self.search_query_exists(search_query):
-            with duckdb.connect(self.database_name) as con:
+            with self.connection() as con:
                 con.execute(
                     "INSERT INTO search_query_embeddings VALUES (?, ?, ?, ?)",
                     [search_query, embedding, embed_created_by, embed_created_at]
@@ -147,14 +250,14 @@ class EmbeddingsRepository:
 
     def remove_search_query_record(self, search_query: str, embed_created_at: str) -> None:
         """Remove search_query from database."""
-        with duckdb.connect(self.database_name) as con:
+        with self.connection() as con:
             con.execute("""DELETE FROM search_query_embeddings
                             WHERE search_query = ?
                             AND embed_created_at = ?""", [search_query, embed_created_at])
 
     def search_query_exists(self, search_query: str) -> bool:
         """Check if search_query already exists in database."""
-        with duckdb.connect(self.database_name) as con:
+        with self.connection() as con:
             con.execute(
                 "SELECT COUNT(*) FROM search_query_embeddings WHERE search_query = ?",
                 [search_query]
@@ -162,18 +265,18 @@ class EmbeddingsRepository:
             search_query_in_database = bool(con.fetchall()[0][0])
             return search_query_in_database
 
-    def get_search_query_embedding(self, search_query: str) -> List[float]:
-        """Retrieve the embedding for a given search_query."""
-        with duckdb.connect(self.database_name) as con:
+    def get_search_query_embedding(self, search_query: str) -> List[np.ndarray]:
+        """Retrieve the embeddings stored for a given search_query (one per row)."""
+        with self.connection() as con:
             res = con.execute(
                 "SELECT embedding FROM search_query_embeddings WHERE search_query = ?",
                 [search_query]
             ).fetch_df()
             return res["embedding"].tolist()
 
-    def get_search_query_embedding_creation_date(self, search_query: str) -> str:
+    def get_search_query_embedding_creation_date(self, search_query: str) -> List[str]:
         """Retrieve the creation date for a given search_query embedding."""
-        with duckdb.connect(self.database_name) as con:
+        with self.connection() as con:
             res = con.execute(
                 "SELECT embed_created_at FROM search_query_embeddings WHERE search_query = ?",
                 [search_query]
@@ -182,7 +285,7 @@ class EmbeddingsRepository:
 
     def pdf_exists(self, short_file_name: str) -> bool:
         """Check if a PDF file (by short_file_name) already exists in database."""
-        with duckdb.connect(self.database_name) as con:
+        with self.connection() as con:
             con.execute(
                 "SELECT COUNT(*) FROM pdf_files WHERE short_file_name = ?",
                 [short_file_name]
@@ -190,76 +293,104 @@ class EmbeddingsRepository:
             pdf_in_database = bool(con.fetchall()[0][0])
             return pdf_in_database
 
+    def get_embedded_pdf_short_names(self) -> set:
+        """Get short file names of all PDFs in the database."""
+        with self.connection() as con:
+            return {row[0] for row in con.execute(
+                "SELECT short_file_name FROM pdf_files").fetchall()}
+
     def persist_pdf_with_pages_in_database(self, pages_nodes, embeddings,
                                            embed_created_by: str, embed_created_at: str) -> None:
         """Inserts records for all pages of a PDF file and summary information 
         about the file into the database."""
 
-        file_path = pages_nodes[0].metadata["file_name"]
-        _, tail = os.path.split(file_path)
+        complete_file_path = pages_nodes[0].metadata["file_name"]
+        _, short_file_name = os.path.split(complete_file_path)
         number_of_pages = len(pages_nodes)
 
-        page_embeddings = [(page, embedding)
-                           for page, embedding in zip(pages_nodes, embeddings)]
-
-        self._insert_pdf_record(tail, file_path, number_of_pages)
-
-        for index, (document, embedding) in enumerate(page_embeddings):
-
+        pdf_record = [short_file_name, complete_file_path, number_of_pages]
+        page_rows = []
+        for page_index, (document, embedding) in enumerate(zip(pages_nodes, embeddings)):
             page_label = document.metadata["page_label"]
             page_content = document.get_text()
             doc_identity = str(page_content) + str(document.metadata)
-            doc_id = str(sha256(doc_identity.encode(
+            page_id = str(sha256(doc_identity.encode(
                 "utf-8", "surrogatepass")).hexdigest())
+            page_rows.append([page_id, short_file_name, page_index, page_label,
+                              page_content, embedding, embed_created_by, embed_created_at])
 
-            self._insert_pdf_page_record(
-                doc_id, tail, index, page_label, page_content,
-                embedding, embed_created_by, embed_created_at)
+        # One transaction per PDF: the PDF is only stored if no errors happen
+        with self.transaction() as con:
+            con.execute("INSERT INTO pdf_files VALUES (?, ?, ?)", pdf_record)
+            con.executemany("INSERT INTO pages VALUES (?, ?, ?, ?, ?, ?, ?, ?)", page_rows)
 
-        self._update_fts_index()
+        self._fts_index_stale = True
 
     def remove_pdf(self, short_file_name: str) -> None:
-        """Remove short_file_name from database. Update index for full text search."""
-        with duckdb.connect(self.database_name) as con:
+        """Remove short_file_name from database (both tables or neither)."""
+        with self.transaction() as con:
             con.execute("DELETE FROM pdf_files WHERE short_file_name = ?", [
                         short_file_name])
             con.execute("DELETE FROM pages WHERE short_file_name = ?", [
                         short_file_name])
-            con.execute(
-                """PRAGMA create_fts_index('pages', 'id', 'page_content', overwrite=1);""")
+        self._fts_index_stale = True
 
-    def _insert_pdf_record(self, short_file_name: str,
-                           complete_file_path: str, number_of_pages: int) -> None:
-        """Insert a single record into pdf_files table."""
-        with duckdb.connect(self.database_name) as con:
-            con.execute(
-                "INSERT INTO pdf_files VALUES (?, ?, ?)",
-                [short_file_name, complete_file_path, number_of_pages]
-            )
+    def sync_fts_index(self) -> None:
+        """Check the database: rebuild the full-text search index if it is missing
+        or does not cover exactly the pages in the pages table (e.g. an earlier run
+        added PDFs but never ran a full-text search)."""
+        with self.connection() as con:
+            try:
+                row = con.execute("""
+                    SELECT (SELECT COUNT(*) FROM fts_main_pages.docs) = (SELECT COUNT(*) FROM pages)
+                       AND NOT EXISTS (SELECT 1 FROM pages
+                                       WHERE id NOT IN (SELECT name FROM fts_main_pages.docs))
+                """).fetchone()
+                in_sync = bool(row and row[0])
+            except duckdb.CatalogException:
+                in_sync = False  # no index yet
+        if in_sync:
+            self._fts_index_stale = False
+        else:
+            self._rebuild_fts_index()
 
-    def _insert_pdf_page_record(self,
-                                page_id: str,
-                                short_file_name: str,
-                                page_index: int,
-                                page_label: str,
-                                page_content: str,
-                                embedding: List[float],
-                                embed_created_by: str,
-                                embed_created_at: str
-                                ) -> None:
-        """Insert a single record into the pages table."""
-        with duckdb.connect(self.database_name) as con:
-            con.execute(
-                "INSERT INTO pages VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                [page_id, short_file_name, page_index, page_label,
-                    page_content, embedding, embed_created_by, embed_created_at]
-            )
+    def ensure_fts_index(self) -> None:
+        """Rebuild the full-text search index if pages were added or removed
+        since it was last built (cheap when nothing changed: no database access).
+        The first call checks the database."""
+        if self._fts_index_stale is None:
+            self.sync_fts_index()
+        elif self._fts_index_stale:
+            self._rebuild_fts_index()
 
-    def _update_fts_index(self) -> None:
-        """Update Full Text Search index after each insert if you want it always fresh"""
-        with duckdb.connect(self.database_name) as con:
-            con.execute(
-                """PRAGMA create_fts_index('pages', 'id', 'page_content', overwrite=1);""")
+    def _rebuild_fts_index(self) -> None:
+        """Rebuild the full-text search index over the whole pages table."""
+        with self.connection() as con:
+            try:
+                con.execute("SELECT 1 FROM fts_main_pages.docs LIMIT 0")
+                has_previous_index = True
+            except duckdb.CatalogException:
+                has_previous_index = False
+            try:
+                con.execute(
+                    """PRAGMA create_fts_index('pages', 'id', 'page_content', overwrite=1);""")
+            except duckdb.OutOfMemoryException as e:
+                if has_previous_index:
+                    recovery = (
+                        "The previous search index remains unchanged. "
+                        "Remove the new entries from the database or build the index on a machine with more RAM. "
+                        "To remove all PDFs added since the last index build, run in DuckDB:\n"
+                        "  DELETE FROM pdf_files WHERE short_file_name IN (SELECT short_file_name FROM pages "
+                        "WHERE id NOT IN (SELECT name FROM fts_main_pages.docs));\n"
+                        "  DELETE FROM pages WHERE short_file_name NOT IN (SELECT short_file_name FROM pdf_files);")
+                else:
+                    recovery = (
+                        "No search index exists yet. Build it on a machine with more RAM, "
+                        "or split the PDFs across smaller databases.")
+                raise duckdb.OutOfMemoryException(
+                    f"Not enough RAM to build the full-text search index of {self.database_name} "
+                    "(DuckDB may use at most 40% of RAM). " + recovery) from e
+        self._fts_index_stale = False
 
     def pdf_vector_search(self,
                           short_file_name: str,
@@ -273,7 +404,7 @@ class EmbeddingsRepository:
         using either array_cosine_similarity (descending)
         or array_distance (ascending).
         """
-        with duckdb.connect(self.database_name) as con:
+        with self.connection() as con:
             if similarity == "cosine":
                 base_query = f"""
                     FROM pages
@@ -332,19 +463,24 @@ class EmbeddingsRepository:
         """
         Perform a full-text search  inside "short_file_name" using the FTS extension in DuckDB.
         """
-        with duckdb.connect(self.database_name) as con:
+        self.ensure_fts_index()
+        with self.connection() as con:
+            # Subquery: DuckDB refuses to filter on the match_bm25 alias in the same
+            # SELECT ("expression has side effects").
             return con.execute("""
-                FROM pages
-                LEFT JOIN pdf_files
-                    ON (pdf_files.short_file_name = pages.short_file_name)
-                SELECT
-                    pdf_files.complete_file_path,
-                    page_index,
-                    page_label,
-                    page_content,
-                    fts_main_pages.match_bm25(id, $searchTerm, fields := 'page_content') AS similarity
-                WHERE pages.short_file_name = ($file_name)
-                    AND similarity IS NOT NULL
+                FROM (
+                    FROM pages
+                    LEFT JOIN pdf_files
+                        ON (pdf_files.short_file_name = pages.short_file_name)
+                    SELECT
+                        pdf_files.complete_file_path,
+                        page_index,
+                        page_label,
+                        page_content,
+                        fts_main_pages.match_bm25(id, $searchTerm, fields := 'page_content') AS similarity
+                    WHERE pages.short_file_name = ($file_name)
+                )
+                WHERE similarity IS NOT NULL
                 ORDER BY similarity DESC
                 LIMIT ($limit)
             """, {
@@ -372,7 +508,7 @@ class EmbeddingsRepository:
 
         if page_indices_str == "":
             logging.getLogger(__name__).warning("No pages found for %s. Returning empty dataframe.", short_file_name)
-            return pd.DataFrame(columns=["complete_file_path",
+            return pd.DataFrame(columns=["complete_file_path",  # type: ignore
                                          "short_file_name",
                                          "page_index",
                                          "page_label",
@@ -382,7 +518,9 @@ class EmbeddingsRepository:
                                          "bm25_similarity",
                                          "is_adjacent"])
         else:
-            with duckdb.connect(self.database_name) as con:
+            # bm25_similarity needs an up-to-date full-text index
+            self.ensure_fts_index()
+            with self.connection() as con:
                 # Eucledian distance not implmented here
                 return con.execute(f"""
                     FROM pages
@@ -435,7 +573,7 @@ class SearchQuery:
             self._embedding = embed_model.get_embeddings(
                 [self._search_query])[0]
             self._embed_model_repr = repr(embed_model)
-            self._embed_created_at = datetime.datetime.now()
+            self._embed_created_at = str(datetime.datetime.now())
             self._repository.insert_search_query_record(
                 self._search_query, self._embedding, self._embed_model_repr, self._embed_created_at)
             return True
@@ -503,11 +641,19 @@ class Pdfdoc:
         _, self.short_filename = os.path.split(self.filename)
         self._repository = repository
 
+    @overload
+    def retrieve_relevant_pages(self, search_query: SearchQuery, params,
+                                return_df: Literal[False] = False) -> List[Page]: ...
+
+    @overload
+    def retrieve_relevant_pages(self, search_query: SearchQuery, params,
+                                return_df: Literal[True]) -> pd.DataFrame: ...
+
     def retrieve_relevant_pages(self,
                                 search_query: SearchQuery,
                                 params,
                                 return_df: bool = False
-                                ) -> pd.DataFrame:
+                                ) -> pd.DataFrame | List[Page]:
         """Retrieve the most relevant pages from this PDF file.
 
         Retrieval strategy:
@@ -617,7 +763,7 @@ class Pdfdoc:
             # if hasattr(embed_model, 'token_counter'):
             #     print(f"Counting tokens for existing PDF content...")
             #     # Load the same way we would for new content to count tokens
-            #     pages_nodes = self._load_raw_text_pagewise_from_pdf()
+            #     pages_nodes = load_raw_text_pagewise_from_pdf(self.filename)
 
             #     total_tokens = 0
             #     for node in pages_nodes:
@@ -629,7 +775,7 @@ class Pdfdoc:
             # return True
         else:
             try:
-                pages_nodes = self._load_raw_text_pagewise_from_pdf()
+                pages_nodes = await self._parse_in_pool()
             except Exception as e:
                 # print(f"Fehler beim Laden von {self.filename}: {str(e)}")
                 self._handle_problematic_pdf(str(e))
@@ -666,11 +812,24 @@ class Pdfdoc:
             # workaround in case no text got extracted from a page
             processed_texts = ["empty parsed page" if t == "" else t for t in processed_texts]
 
-            embeddings = await embed_model.aget_embeddings(processed_texts)
+            try:
+                # The API accepts at most 300,000 tokens per request: split
+                # reports in chunks of 35 pages (35 x max_tokens = 286,720).
+                embeddings = []
+                for i in range(0, len(processed_texts), 35):
+                    embeddings += await embed_model.aget_embeddings(processed_texts[i:i + 35])
+                if len(embeddings) != len(processed_texts):
+                    raise RuntimeError(
+                        f"got {len(embeddings)} embeddings for {len(processed_texts)} pages")
+            except Exception as e:
+                logging.getLogger(__name__).warning(
+                    "Embedding failed for %s: %s", self.filename, e)
+                self._handle_problematic_pdf(f"Embedding failed: {e}")
+                return False
 
             # Save results
             embed_model_repr = repr(embed_model)
-            embed_created_at = datetime.datetime.now()
+            embed_created_at = str(datetime.datetime.now())
             self._repository.persist_pdf_with_pages_in_database(
                 pages_nodes, embeddings, embed_model_repr, embed_created_at)
 
@@ -692,30 +851,22 @@ class Pdfdoc:
         """Remove this PDF file from the database."""
         self._repository.remove_pdf(self.short_filename)
 
-    def _load_raw_text_pagewise_from_pdf(self):
-        """
-        Load PDF file (each page is one document) and convert documents to nodes.
-        (pure llama.index functionality)
-        """
-        # every page is loaded as a separate document
-        reader = PDFReader(return_full_document=False)
+    async def _parse_in_pool(self):
+        """Parse this PDF in the worker pool.
 
-        # Each node should represent a page. Chunk size should be large enough,
-        # so that we map every document
-        # (in our case this is a page) to its own node.
-        page_is_node_ingest_pipeline = IngestionPipeline(
-            transformations=[
-                SentenceSplitter(chunk_size=100000),
-                # extractors.TitleExtractor(),
-                # Extract `document_title` metadata field using our llm?
-            ]
-        )
-
-        pages_from_pdf = reader.load_data(self.filename)
-        pages_nodes = page_is_node_ingest_pipeline.run(
-            documents=pages_from_pdf)
-
-        return pages_nodes
+        PDF parsing is CPU-bound: workers (subinterpreters or processes) keep
+        the event loop free and use all CPU cores. A worker that dies (e.g. killed for lack of
+        memory) breaks the whole pool, so parsing is retried once on a new pool."""
+        loop = asyncio.get_running_loop()
+        for attempt in range(2):
+            pool = _get_parse_pool()
+            try:
+                return await loop.run_in_executor(
+                    pool, load_raw_text_pagewise_from_pdf, self.filename)
+            except BrokenExecutor:
+                _reset_parse_pool(pool)
+                if attempt == 1:
+                    raise
 
     @staticmethod
     def _select_pages_by_similarity(base_df: pd.DataFrame,
@@ -749,10 +900,10 @@ class Pdfdoc:
             selected = ranked.head(min_pages)
         return selected
 
-    def _find_adjacent_pages(self, selected_pages: pd.DataFrame, context_window: int) -> str:
+    def _find_adjacent_pages(self, selected_pages: pd.DataFrame, context_window: int) -> List[int]:
         """
         For each page in selected_pages, add the pages around it (± context_window).
-        Return a comma-separated string of indices to retrieve.
+        Return a list of the page indices to retrieve.
         """
         if selected_pages.empty:
             return []
@@ -767,22 +918,7 @@ class Pdfdoc:
 
     def _transform_df2pages(self, df: pd.DataFrame) -> List[Page]:
         """Map query results in a DataFrame to a list of Page objects."""
-        pages = []
-        for row in df.itertuples():
-            data = {"complete_file_path": row.complete_file_path,
-                    "short_file_name": row.short_file_name,
-                    "page_index": row.page_index,
-                    "page_label": row.page_label,
-                    "page_content": row.page_content,
-                    "search_method": row.search_method,
-                    "vector_similarity": row.vector_similarity,
-                    "bm25_similarity": row.bm25_similarity,
-                    "is_adjacent": row.is_adjacent,
-                    "page_embedding_created_at": row.page_embedding_created_at,
-                    "query_embedding_created_at": row.query_embedding_created_at}
-            page = Page(data)
-            pages.append(page)
-        return pages
+        return [Page(row) for row in df.to_dict("records")]
 
 
 if __name__ == "__main__":
@@ -811,7 +947,7 @@ if __name__ == "__main__":
     embeddings_repo = EmbeddingsRepository(
         database_name=semantic_search_params.path_to_embedding_repository)
     embed_model = EmbeddingModel(
-        AzureOpenAIEmbeddingHandler(model=semantic_search_params.emb_model))
+        AzureOpenAIEmbeddingHandler())
 
     search_query = SearchQuery(
         search_query=semantic_search_params.search_query, repository=embeddings_repo)

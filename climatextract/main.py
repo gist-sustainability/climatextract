@@ -16,6 +16,9 @@ from typing import Dict, List, Optional, Any
 
 import mlflow
 import nest_asyncio
+import pandas as pd
+
+pd.set_option('future.no_silent_downcasting', True)
 
 # Apply nest_asyncio to allow asyncio.run() in environments with running event loops (e.g., Jupyter)
 nest_asyncio.apply()
@@ -113,7 +116,7 @@ def extract(
 
             # Log everything to MLflow
             mlflow.log_params(MlflowParams.filter_params(mlflow_params))
-            mlflow.log_params(asdict(config_params))
+            mlflow.log_params(_shorten_filename_list(asdict(config_params)))
             mlflow.log_params(asdict(experiment_params.pipeline_params))
             mlflow.log_params(asdict(experiment_params.semantic_search_params))
             mlflow.log_params(asdict(experiment_params.llm_params))
@@ -207,7 +210,7 @@ def extract_and_evaluate(
 
             # Log everything to MLflow
             mlflow.log_params(MlflowParams.filter_params(mlflow_params))
-            mlflow.log_params(asdict(config_params))
+            mlflow.log_params(_shorten_filename_list(asdict(config_params)))
             mlflow.log_params(asdict(experiment_params.pipeline_params))
             mlflow.log_params(asdict(experiment_params.semantic_search_params))
             mlflow.log_params(asdict(experiment_params.llm_params))
@@ -339,7 +342,7 @@ def _extract_with_metadata(pdf_input: str | List[str] | None = None,
         llm = _default_llm_handler(experiment_params)
 
     embed_model = EmbeddingModel(embedder)
-    llm = Llm(llm, print_query_duration=False)
+    llm_model = Llm(llm, print_query_duration=False)
 
     search_query = semantic_search.SearchQuery(
         search_query=experiment_params.semantic_search_params.search_query,
@@ -356,9 +359,10 @@ def _extract_with_metadata(pdf_input: str | List[str] | None = None,
     pdfs_needing_embedding = 0
     pdf_cache_status = {}
     if database_exists:
+        embedded_pdfs = embeddings_repo.get_embedded_pdf_short_names()
         for filepath in pdf_files:
             short_filename = os.path.basename(filepath)
-            cached = embeddings_repo.pdf_exists(short_filename)
+            cached = short_filename in embedded_pdfs
             pdf_cache_status[short_filename] = cached
             if not cached:
                 pdfs_needing_embedding += 1
@@ -403,7 +407,7 @@ def _extract_with_metadata(pdf_input: str | List[str] | None = None,
         embed_model=embed_model,
         embeddings_repository=embeddings_repo,
         search_query=search_query,
-        llm=llm,
+        llm=llm_model,
         llm_single_prompt=llm_single_prompt,
         console=console
     )
@@ -415,12 +419,13 @@ def _extract_with_metadata(pdf_input: str | List[str] | None = None,
     console.start_extraction_progress(len(pdf_files))
     http_error_log = start_http_error_log(path_to_results)
     try:
-        results = asyncio.run(
-            retriever_pipeline.retrieve_values_for_doc_list(
-                filename_list=pdf_files,
-                path_to_results=path_to_results
+        with embeddings_repo.keep_connection_open():
+            results = asyncio.run(
+                retriever_pipeline.retrieve_values_for_doc_list(
+                    filename_list=pdf_files,
+                    path_to_results=path_to_results
+                )
             )
-        )
     finally:
         stop_http_error_log(http_error_log)
         console.stop_embedding_progress()
@@ -431,13 +436,13 @@ def _extract_with_metadata(pdf_input: str | List[str] | None = None,
         return None
 
     # Combine usage from LLM + embedding model.
-    llm_costs = llm.create_llm_costs_dict()
+    llm_costs = llm_model.create_llm_costs_dict()
     embed_usage = embed_model.get_usage_counter().get_usage_dict()
     llm_costs["embedding_tokens"] += embed_usage["embedding_tokens"]
     llm_costs["total_llm_costs_in_dollar"] += embed_usage["total_cost_in_dollar"]
 
     # Reset counters so repeated calls in the same process don't accumulate.
-    llm.reset_usage_counter()
+    llm_model.reset_usage_counter()
     embed_model.reset_usage_counter()
 
     # Save results
@@ -533,7 +538,7 @@ def _extract_and_evaluate_with_metadata(
     gs_report_names = set()
     with open(gs_path, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
-        col = "report_name" if "report_name" in reader.fieldnames else None
+        col = "report_name" if "report_name" in (reader.fieldnames or []) else None
         if not col:
             raise ValueError(
                 f"Gold standard at '{gs_path}' missing required 'report_name' column"
@@ -704,6 +709,15 @@ def _resolve_pdf_input(pdf_input: str | List[str]) -> List[str]:
     else:
         # pdf_input is List[str]
         return pdf_input
+
+
+def _shorten_filename_list(params: Dict[str, Any]) -> Dict[str, Any]:
+    """Replace a long filename list by a note, as Databricks limits param values to 65,535 bytes."""
+    filenames = params["filename_list"]
+    if len(str(filenames)) > 1000:
+        params["filename_list"] = (
+            f"{len(filenames)} files [truncated, full value in the config*.json artifact]")
+    return params
 
 
 def _default_llm_handler(experiment_params: ExperimentParams) -> LlmHandler:
