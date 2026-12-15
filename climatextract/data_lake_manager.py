@@ -20,6 +20,10 @@ try:
 except Exception:
     credential = None
 
+# Larger downloads are not offered during a run: fetch them manually.
+MAX_PDFS_TO_DOWNLOAD = 200
+MAX_DATABASE_DOWNLOAD_MB = 600
+
 # The data lake is searched by file name, so a new file name gives a new database.
 _NEW_DATABASE_HINT = ("To start a new database instead, give embeddings_repository "
                       "a different file name in the config file.")
@@ -157,7 +161,7 @@ class DataLakeManager:
             logging.getLogger(__name__).warning(
                 "Could not check the embedding database in the data lake (%s).", e)
             return False
-        if size_mb > 600:
+        if size_mb > MAX_DATABASE_DOWNLOAD_MB:
             logging.getLogger(__name__).warning(
                 "Embedding database in data lake is %.0f MB, too large to download here. "
                 "Download %s/%s manually to %s. %s",
@@ -250,7 +254,7 @@ class DataLakeManager:
         if not files_to_download:
             return True
 
-        if len(files_to_download) > 200:
+        if len(files_to_download) > MAX_PDFS_TO_DOWNLOAD:
             logging.getLogger(__name__).warning(
                 "%d PDFs missing locally, too many to download from the data lake.",
                 len(files_to_download))
