@@ -13,6 +13,7 @@ data/processed/embeddings/*
 output/
 
 output/
+indicator_specs/
 
 tests/last_run_ids.json
 tests/output_tests.txt

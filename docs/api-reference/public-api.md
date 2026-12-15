@@ -6,7 +6,7 @@ This page documents the public API for climatextract. These are the only functio
 
 ## `extract`
 
-Extract CO₂ emissions data from PDF reports.
+Extract CO₂ emissions data from PDF reports, or another indicator if one is given.
 
 ```python
 from climatextract import extract
@@ -28,6 +28,9 @@ result_path = extract(
 | `verbose` | `bool` | `False` | Show detailed per-PDF output. |
 | `llm` | `LlmHandler \| None` | `None` | Custom LLM handler (keyword-only). If `None`, uses the default Azure AI Foundry adapter. See [Custom Providers](../user-guide/custom-providers.md). |
 | `embedder` | `EmbeddingModelHandler \| None` | `None` | Custom embedding handler (keyword-only). If `None`, uses the default Azure AI Foundry adapter. See [Custom Providers](../user-guide/custom-providers.md). |
+| `indicator` | `str \| None` | `None` | Name of an indicator to extract instead of CO₂ emissions, e.g. `"water withdrawal"` (keyword-only). See [Other Indicators](../user-guide/other-indicators.md). |
+| `indicator_description` | `str \| None` | `None` | Optional clarification of what `indicator` means (keyword-only). |
+| `indicator_spec` | `str \| None` | `None` | Path to a spec file written by `create_indicator_spec()` (keyword-only). Use instead of `indicator`. |
 
 ### Returns
 
@@ -80,6 +83,12 @@ llm = AzureAIFoundryLlmHandler()
 embedder = AzureAIFoundryEmbeddingHandler()
 
 result_path = extract("./data/pdfs/", llm=llm, embedder=embedder) 
+```
+
+**Another indicator:**
+
+```python
+result = extract("./data/pdfs/", indicator="water withdrawal")
 ```
 
 ---
@@ -147,12 +156,51 @@ result = extract_and_evaluate(
 
 ---
 
-## Import
+## `create_indicator_spec`
 
-Both functions are available directly from the `climatextract` package:
+Generate the spec for an indicator other than CO₂ emissions and save it, to review or edit before extraction.
 
 ```python
-from climatextract import extract, extract_and_evaluate
+from climatextract import create_indicator_spec
+
+spec_path = create_indicator_spec("water withdrawal")
+```
+
+### Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `indicator` | `str` | required | Name of the indicator, e.g. `"water withdrawal"`. |
+| `description` | `str \| None` | `None` | Optional clarification of what `indicator` means. |
+| `config_path` | `str` | `"climatextract.toml"` | Path to configuration file. |
+| `llm` | `LlmHandler \| None` | `None` | Custom LLM handler (keyword-only). If `None`, uses the default Azure AI Foundry adapter. See [Custom Providers](../user-guide/custom-providers.md). |
+| `embedder` | `EmbeddingModelHandler \| None` | `None` | Custom embedding handler (keyword-only). If `None`, uses the default Azure AI Foundry adapter. See [Custom Providers](../user-guide/custom-providers.md). |
+| `standard` | `str \| None` | ESRS (2026) | URL of the PDF of a reporting standard to base the definition on (keyword-only). If `None`, the LLM defines the indicator from memory. |
+| `overwrite` | `bool` | `False` | Replace an existing spec file for this indicator (keyword-only). |
+
+### Returns
+
+| Type | Description |
+|------|-------------|
+| `str` | Path to the spec file, `indicator_specs/<indicator>.json`. |
+
+### Examples
+
+**Review the spec, then extract:**
+
+```python
+spec_path = create_indicator_spec("water withdrawal")
+result = extract("./data/pdfs/", indicator_spec=spec_path)
+```
+
+---
+
+## Import
+
+All three functions are available directly from the `climatextract` package:
+
+```python
+from climatextract import extract, extract_and_evaluate, create_indicator_spec
 ```
 
 ---
@@ -160,4 +208,5 @@ from climatextract import extract, extract_and_evaluate
 ## Next Steps
 
 - [Configuration](../user-guide/configuration.md) – Customize extraction behavior
+- [Other Indicators](../user-guide/other-indicators.md) – Extract indicators other than CO₂ emissions
 - [Background](../research/background.md) – Academic context and motivation

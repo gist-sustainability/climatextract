@@ -27,7 +27,8 @@ class ValueRetrieverPipeline():
         Uses text and tables from documents to retrieve emissions."""
 
     def __init__(self, experiment_params, embed_model, embeddings_repository,
-                 search_query, llm, llm_single_prompt, console: Optional["Console"] = None):
+                 search_query, llm, llm_single_prompt, console: Optional["Console"] = None,
+                 indicator_name: Optional[str] = None):
 
         self.embed_model = embed_model
         self.search_query = search_query
@@ -37,6 +38,8 @@ class ValueRetrieverPipeline():
         self.llm = llm
         self.llm_single_prompt = llm_single_prompt  # prompter class instance
         self.prompt_type = experiment_params.llm_params.prompt_type
+        # Set when another indicator than CO2 emissions is extracted.
+        self.indicator_name = indicator_name
 
         self.input_mode = experiment_params.pipeline_params.input_mode
         self.embed_only = experiment_params.pipeline_params.embed_only
@@ -207,11 +210,12 @@ class ValueRetrieverPipeline():
 
             co2_emissions['report_name'] = filename
 
-            # Normalize units and add standardized value column
-            co2_emissions = helpers.get_unit_normalization_mapping(
-                co2_emissions, "unit", pipeline_output_flag=True)
-            co2_emissions = helpers.get_value_standardization(
-                co2_emissions, "value", "unit_normalized")
+            # Normalize units and add standardized value column (CO2 emissions only)
+            if self.indicator_name is None:
+                co2_emissions = helpers.get_unit_normalization_mapping(
+                    co2_emissions, "unit", pipeline_output_flag=True)
+                co2_emissions = helpers.get_value_standardization(
+                    co2_emissions, "value", "unit_normalized")
 
             resp_summary = pd.DataFrame({
                 'report_name': [filename for _ in doc_relevant_pages],
@@ -256,9 +260,25 @@ class FileConfig:
         return path_to_results
 
 
+LONG_FORMAT_COLUMNS = [
+    'report_id', 'year', 'indicator', 'value_std', 'value_raw', 'value_score',
+    'unit_std', 'unit_raw', 'unit_score', 'unit_cat', 'extraction_context',
+    'dupl_flag', 'select_flag', 'page'
+]
+
+# Filled by unit standardization and duplicate resolution, which only exist for CO2 emissions.
+CO2_ONLY_COLUMNS = ['normalized_unit_from_dictionary', 'standardized_value',
+                    'duplicate_flag', 'select_flag']
+
+
 def save_results(raw_results, path_to_results: str, first_write: bool, results_type: str,
-                 console: Optional["Console"] = None):
-    """Save the results in a nice format."""
+                 console: Optional["Console"] = None, indicator_name: Optional[str] = None):
+    """Save the results in a nice format.
+
+    When ``indicator_name`` is set, the values are saved as extracted, in the same
+    columns as for CO2 emissions. Unit standardization, duplicate resolution and the
+    wide format are specific to CO2 emissions, so their columns stay empty.
+    """
 
     query_responses = concat_prepare_document_wide_information_from(
         raw_results)
@@ -273,6 +293,17 @@ def save_results(raw_results, path_to_results: str, first_write: bool, results_t
         co2_emission_table2_w_query_responses.to_csv(
             output_file, mode='a', header=first_write, index=False)
         return
+
+    if indicator_name is not None:
+        indicator_table = co2_emission_table2_w_query_responses.assign(
+            **{column: pd.NA for column in CO2_ONLY_COLUMNS})
+        indicator_table.to_csv(
+            os.path.join(path_to_results, "raw_results.csv"), index=False)
+        long_format_df = prepare_indicator_long_format_output_table_from(
+            co2_emission_table2_w_query_responses, indicator_name)
+        long_format_df.to_csv(
+            os.path.join(path_to_results, "results_long_format.csv"), index=False)
+        return indicator_table
 
     # Handle duplicates in final output
     dupl_columns = [
@@ -409,14 +440,27 @@ def prepare_long_format_output_table_from(
     df['unit_std'] = df['indicator'].apply(
         lambda x: 't CO2e' if 'scope' in str(x) else None)
 
-    # Final output columns in requested order
-    target_cols = [
-        'report_id', 'year', 'indicator', 'value_std', 'value_raw', 'value_score',
-        'unit_std', 'unit_raw', 'unit_score', 'unit_cat', 'extraction_context',
-        'dupl_flag', 'select_flag', 'page'
-    ]
-    long_format_df = df[target_cols]
+    long_format_df = df[LONG_FORMAT_COLUMNS]
     return long_format_df
+
+
+def prepare_indicator_long_format_output_table_from(
+        merged_table: pd.DataFrame, indicator_name: str) -> pd.DataFrame:
+    """Prepare a long format output table for an indicator other than CO2 emissions."""
+    df = merged_table.dropna(subset=['extracted_value_from_llm'])
+    df = df.rename(columns={
+        'report_name_short': 'report_id',
+        'extracted_year_from_llm': 'year',
+        'extracted_value_from_llm': 'value_raw',
+        'value_probability': 'value_score',
+        'extracted_unit_from_llm': 'unit_raw',
+        'unit_probability': 'unit_score',
+        'page_number_used_by_llm': 'page'
+    })
+    df['indicator'] = indicator_name
+
+    # Same columns as for CO2 emissions; the ones that are not extracted stay empty.
+    return df.reindex(columns=LONG_FORMAT_COLUMNS)
 
 
 def prepare_wide_formate_output_table_from(
