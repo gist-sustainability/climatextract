@@ -99,6 +99,12 @@ class Console:
         self._console.print(Panel(header_text, box=box.ROUNDED, padding=(0, 2)))
         self._console.print()
 
+    def print_indicator_definition_start(self):
+        """Announce that the indicator is being defined, which takes a while."""
+        self._console.print("[bold]Indicator[/bold]")
+        self._console.print("  └─ Writing the definition from the reporting standard...")
+        self._console.print()
+
     def print_config(self, llm_model: str, embedding_model: str, input_mode: str, pdf_count: int):
         """Print configuration section."""
         self._console.print("[bold]Configuration[/bold]")

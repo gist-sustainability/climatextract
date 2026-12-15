@@ -438,6 +438,7 @@ def _extract_with_metadata(pdf_input: str | List[str] | None = None,
 
     # The spec of an indicator provides the search query and the prompt.
     if spec is None and indicator:
+        console.print_indicator_definition_start()
         standard_text = load_standard(DEFAULT_STANDARD_URL).text_for(indicator, embed_model)
         spec = generate_indicator_spec(indicator, indicator_description, llm, standard_text,
                                        standard=DEFAULT_STANDARD_URL)
