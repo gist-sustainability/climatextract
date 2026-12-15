@@ -36,6 +36,8 @@ from climatextract import create_indicator_spec, extract
 spec_path = create_indicator_spec("water withdrawal")   # indicator_specs/water_withdrawal.json
 ```
 
+`create_indicator_spec()` accepts the same keyword-only arguments `llm` and `embedder` as `extract()`. See [Custom Providers](custom-providers.md).
+
 Open the file, edit any field, then pass its path to `extract()`:
 
 ```python
@@ -80,11 +82,14 @@ output/
 └── abc123-uuid/
     ├── results_long_format.csv   # One row per extracted value
     ├── raw_results.csv           # Same values with page text and LLM response
+    ├── raw_results_temp.csv      # Intermediate extraction results
     ├── indicator_spec.json       # The spec that was used
     └── config.json               # Parameters, metrics, run info
 ```
 
 `results_long_format.csv` has the same columns as for CO2 emissions. `raw_results.csv` has the columns listed in [Understanding Output](understanding-output.md) except for the scope column; a page on which no value was found has one empty row. Values and units are saved as printed in the report, in `value_raw` and `unit_raw`.
+
+---
 
 ## Limits
 
