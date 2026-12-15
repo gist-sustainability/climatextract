@@ -26,11 +26,11 @@ NAME; it must never broaden it.
 
 Return one JSON object with EXACTLY these keys:
 
-- definition: The definition of the metric according to ESRS, at whole-company or
-  group level. State what the metric includes and excludes, so that it can be told
-  apart from neighbouring metrics that reports often confuse with it. If ESRS does
-  not define the metric, use the most widely accepted reporting-standard definition
-  and name that standard.
+- definition: The definition of the metric according to <<SOURCE>>, at whole-company
+  or group level. State what the metric includes and excludes, so that it can be told
+  apart from neighbouring metrics that reports often confuse with it. If <<SOURCE>>
+  does not define the metric, use the most widely accepted reporting-standard
+  definition and name that standard.
 - typical_units: A JSON array of units in which reports commonly state the metric.
   These are examples, not a whitelist.
 - search_query: ONE natural-language question for vector search over report pages.
@@ -117,6 +117,7 @@ def generate_indicator_spec(name: str, description: Optional[str], llm,
 
     standard_block = STANDARD_BLOCK.replace("<<PAGES>>", standard_text) if standard_text else ""
     prompt = (META_PROMPT
+              .replace("<<SOURCE>>", "the standard text below" if standard_text else "ESRS")
               .replace("<<NAME>>", name)
               .replace("<<DESCRIPTION>>", description or "none provided")
               .replace("<<STANDARD>>", standard_block))
