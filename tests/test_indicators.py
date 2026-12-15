@@ -46,6 +46,9 @@ class FakeLlm:
 class FakeEmbedModel:
     """Embeds only the indicator name and texts saying "withdrawn" as similar to each other."""
 
+    def get_model_name(self):
+        return "fake"
+
     def get_embeddings(self, texts):
         return [[1.0, 0.0] if text == "water withdrawal" or "withdrawn" in text else [0.0, 1.0]
                 for text in texts]

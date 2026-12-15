@@ -28,7 +28,7 @@ class Standard:
 
     def __init__(self, pages: List[str]):
         self.pages = pages
-        self._page_vectors = None
+        self._page_vectors = {}
 
     def text_for(self, name: str, embed_model) -> str:
         """Return the pages most relevant for an indicator, in page order.
@@ -44,14 +44,15 @@ class Standard:
 
     def _rank_by_meaning(self, name: str, embed_model) -> List[int]:
         """Page indices, the page most similar to the indicator name first."""
-        if self._page_vectors is None:
+        model = embed_model.get_model_name()
+        if model not in self._page_vectors:
             texts = [page[:MAX_CHARS_TO_EMBED] or " " for page in self.pages]
             vectors = []
             for start in range(0, len(texts), EMBEDDING_BATCH_SIZE):
                 vectors += embed_model.get_embeddings(texts[start:start + EMBEDDING_BATCH_SIZE])
-            self._page_vectors = _normalized(vectors)
+            self._page_vectors[model] = _normalized(vectors)
         name_vector = _normalized(embed_model.get_embeddings([name]))[0]
-        return [int(i) for i in np.argsort(-(self._page_vectors @ name_vector))]
+        return [int(i) for i in np.argsort(-(self._page_vectors[model] @ name_vector))]
 
 
 @lru_cache(maxsize=None)
@@ -83,7 +84,7 @@ def _normalized(vectors) -> np.ndarray:
 
 
 def _rank_by_keyword(name: str, pages: List[str], k1: float = 1.5, b: float = 0.75) -> List[int]:
-    """Page indices, the page with the best BM25 score for the indicator name first."""
+    """Indices of the pages that contain words of the indicator name, best BM25 score first."""
     tokenized = [Counter(_words(page)) for page in pages]
     lengths = [sum(counts.values()) for counts in tokenized]
     average_length = sum(lengths) / len(pages) or 1.0
@@ -96,7 +97,7 @@ def _rank_by_keyword(name: str, pages: List[str], k1: float = 1.5, b: float = 0.
             frequency = counts[word]
             scores[i] += idf * frequency * (k1 + 1) / (
                 frequency + k1 * (1 - b + b * lengths[i] / average_length))
-    return sorted(range(len(pages)), key=lambda i: -scores[i])
+    return sorted((i for i in range(len(pages)) if scores[i] > 0), key=lambda i: -scores[i])
 
 
 def _words(text: str) -> List[str]:
