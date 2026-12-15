@@ -75,7 +75,7 @@ def test_llm_reply_is_parsed_into_values(reply, expected_values):
     table = IndicatorPrompt(SPEC, PromptParams()).process_llm_output(
         {"content": reply, "logprobs": None})
 
-    assert table["extracted_value_from_llm"].tolist() == expected_values
+    assert table["extracted_value_from_llm"].dropna().tolist() == expected_values
     assert {"year", "unit", "value_probability", "raw_llm_response"} <= set(table.columns)
 
 

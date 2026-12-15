@@ -89,7 +89,7 @@ class IndicatorPrompt(PromptProcessorInterface):
 
         try:
             entries = self._validate_entries(extract_json_object(raw_output))
-        except (ValueError, AttributeError) as e:
+        except Exception as e:
             logger.warning("Error while processing LLM output: %s", e)
             entries = []
         return self._reformat_output_table(entries, raw_output, log_blocks)
@@ -138,8 +138,9 @@ class IndicatorPrompt(PromptProcessorInterface):
         return output_table
 
     def _fill_no_extractions_table(self) -> pd.DataFrame:
-        """An empty table: pages without values contribute no rows."""
-        return pd.DataFrame(columns=["year", "value", "unit", "value_original", "unit_original"])
+        """One empty row, so that a page without values still appears in the raw results."""
+        return pd.DataFrame(
+            [[None] * 5], columns=["year", "value", "unit", "value_original", "unit_original"])
 
 
 def _escape(text: str) -> str:

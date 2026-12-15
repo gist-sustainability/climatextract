@@ -84,7 +84,7 @@ output/
     └── config.json               # Parameters, metrics, run info
 ```
 
-`results_long_format.csv` has the same columns as for CO2 emissions, and `raw_results.csv` the same except for the scope columns (see [Understanding Output](understanding-output.md)). Values and units are saved as printed in the report, in `value_raw` and `unit_raw`.
+`results_long_format.csv` has the same columns as for CO2 emissions. `raw_results.csv` has the columns listed in [Understanding Output](understanding-output.md) except for the scope column; a page on which no value was found has one empty row. Values and units are saved as printed in the report, in `value_raw` and `unit_raw`.
 
 ## Limits
 
