@@ -1262,7 +1262,7 @@
 <p>climatextract uses a TOML configuration file (<code>climatextract.toml</code>) to control all aspects of extraction. This guide explains each option.</p>
 <hr />
 <h2 id="configuration-file">Configuration File</h2>
-<p>Create a <code>climatextract.toml</code> file in your working directory. You can specify a different path:</p>
+<p>Copy <code>climatextract.example.toml</code> to <code>climatextract.toml</code> in your working directory. You can specify a different path:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">climatextract</span><span class="w"> </span><span class="kn">import</span> <span class="n">extract</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">result</span> <span class="o">=</span> <span class="n">extract</span><span class="p">(</span><span class="n">config_path</span><span class="o">=</span><span class="s2">"./my-custom-config.toml"</span><span class="p">)</span>
@@ -1279,6 +1279,10 @@
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="c1"># Option 2: Process all PDFs in a directory</span>
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="c1"># filename_list = "./data/pdfs/"</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="c1"># Option 3: All PDFs in embeddings_repository, no PDF files needed</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="c1"># use_all_files_from_database = true</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="c1"># (This works only with input_mode = "text" and embeddings_repository must be set below)</span>
 </span></code></pre></div>
 <hr />
 <h2 id="model-configuration">Model Configuration</h2>
