@@ -6,7 +6,7 @@ import ast
 import pandas as pd
 
 import climatextract.evaluate_helpers as evaluate_helpers
-from climatextract.helpers import normalize_units, standardize_values
+from climatextract.helpers import correct_ambiguous_mt, normalize_units, standardize_values
 from climatextract.resolve_duplicates import handle_duplicates_in_ground_truth, select_duplicates_in_output
 
 
@@ -56,9 +56,10 @@ class EvaluatorData:
     def _read_ground_truth_gist_2025(self, path_to_ground_truth: str) -> pd.DataFrame:
         ground_truth = pd.read_csv(path_to_ground_truth, dtype={
             'scope': str, 'page': str}, decimal=',')
+        has_curated_units = 'unit_normalized' in ground_truth.columns
         ground_truth_subset = ground_truth[[
-            'report_name', 'scope', 'year',
-            'value', 'unit', 'unit_normalized',
+            'report_name', 'scope', 'year', 'value', 'unit',
+            *(['unit_normalized', 'factor'] if has_curated_units else []),
             'page', 'metric_name', 'display_type']]
         # TODO: Find alternative to keeping columns metric_name, display_type and
         # ms_comment_man for line 196
@@ -70,23 +71,37 @@ class EvaluatorData:
             'year': 'year_man',
             'value': 'value_man',
             'unit': 'unit_man',
-            'unit_normalized': 'unit_man_normalized',
             'page': 'page_man',
             'metric_name': 'val_name_man',
             'display_type': 'type_man',
         }
+        if has_curated_units:
+            rename_columns_map['unit_normalized'] = 'unit_man_normalized'
         ground_truth_subset = ground_truth_subset.rename(
             columns=rename_columns_map)
 
-        # Normalize units (no Mt -> t correction for the ground truth) and
-        # standardize values
-        normalized_units = normalize_units(ground_truth_subset["unit_man"])
-        ground_truth_subset["unit_man_normalized"] = [
-            n.unit for n in normalized_units]
-        ground_truth_subset["unit_man_normalization_method"] = [
-            n.method for n in normalized_units]
-        ground_truth_subset["standardized_value_man"] = standardize_values(
-            ground_truth_subset["value_man"], ground_truth_subset["unit_man_normalized"])
+        # Curated gold standards already contain the normalized unit and its
+        # factor. Otherwise normalize the raw units and resolve ambiguous Mt units.
+        if has_curated_units:
+            ground_truth_subset["unit_man_normalization_method"] = None
+            ground_truth_subset.loc[
+                ground_truth_subset["unit_man"].notna(),
+                "unit_man_normalization_method"] = "manual"
+            ground_truth_subset["standardized_value_man"] = (
+                pd.to_numeric(ground_truth_subset["value_man"], errors="coerce")
+                * pd.to_numeric(ground_truth_subset["factor"], errors="coerce"))
+            ground_truth_subset = ground_truth_subset.drop(columns=["factor"])
+        else:
+            normalized_units = normalize_units(ground_truth_subset["unit_man"])
+            normalized_units = correct_ambiguous_mt(
+                ground_truth_subset["unit_man"], normalized_units,
+                ground_truth_subset["value_man"], ground_truth_subset["scope_man"])
+            ground_truth_subset["unit_man_normalized"] = [
+                n.unit for n in normalized_units]
+            ground_truth_subset["unit_man_normalization_method"] = [
+                n.method for n in normalized_units]
+            ground_truth_subset["standardized_value_man"] = standardize_values(
+                ground_truth_subset["value_man"], ground_truth_subset["unit_man_normalized"])
 
         # Handle duplicates
         col_names = ['ReportName', 'scope_man', 'year_man',

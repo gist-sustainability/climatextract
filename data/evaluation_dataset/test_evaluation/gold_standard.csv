@@ -1,7 +1,7 @@
-report_name,company_name,ISIN,report_name_old,company_name_old,report_year,report_type,url,year,scope,page,value,unit,unit_normalized,metric_name,display_type,extracted_text_from_page,merge_id
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2013,1,,,,,,,,4758
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2014,1,,,,,,,,4759
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2015,1,34,135.0,t CO2-e,t CO2e,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
+report_name,company_name,ISIN,report_name_old,company_name_old,report_year,report_type,url,year,scope,page,value,unit,unit_normalized,factor,metric_name,display_type,extracted_text_from_page,merge_id
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2013,1,,,,,,,,,4758
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2014,1,,,,,,,,,4759
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2015,1,34,135.0,t CO2-e,t CO2e,1,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -44,7 +44,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4760
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2016,1,34,170.0,t CO2-e,t CO2e,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2016,1,34,170.0,t CO2-e,t CO2e,1,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -87,7 +87,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4761
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2017,1,34,214.0,t CO2-e,t CO2e,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2017,1,34,214.0,t CO2-e,t CO2e,1,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -130,7 +130,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4762
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2018,1,34,179.0,t CO2-e,t CO2e,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2018,1,34,179.0,t CO2-e,t CO2e,1,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -173,7 +173,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4763
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2019,1,34,177.0,t CO2-e,t CO2e,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2019,1,34,177.0,t CO2-e,t CO2e,1,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -216,7 +216,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4764
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2020,1,34,147.0,t CO2-e,t CO2e,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2020,1,34,147.0,t CO2-e,t CO2e,1,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -259,7 +259,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4765
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2021,1,34,105.0,t CO2-e,t CO2e,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2021,1,34,105.0,t CO2-e,t CO2e,1,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -302,7 +302,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4766
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2022,1,34,20.0,t CO2-e,t CO2e,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2022,1,34,20.0,t CO2-e,t CO2e,1,"GRI 305-1 Direct greenhouse gas emissions, t CO2-e (Scope 1)/GRI 305-1 Direct greenhouse gas emissions (Scope 1)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -345,9 +345,9 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4767
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2013,2lb,,,,,,,,4768
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2014,2lb,,,,,,,,4769
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2015,2lb,34,41962.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2013,2lb,,,,,,,,,4768
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2014,2lb,,,,,,,,,4769
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2015,2lb,34,41962.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -390,7 +390,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4770
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2016,2lb,34,52583.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2016,2lb,34,52583.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -433,7 +433,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4771
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2017,2lb,34,43163.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2017,2lb,34,43163.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -476,7 +476,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4772
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2018,2lb,34,40152.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2018,2lb,34,40152.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -519,7 +519,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4773
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2019,2lb,34,37468.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2019,2lb,34,37468.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -562,7 +562,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4774
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2020,2lb,34,34456.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2020,2lb,34,34456.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -605,7 +605,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4775
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2021,2lb,34,45754.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2021,2lb,34,45754.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -648,7 +648,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4776
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2022,2lb,34,40393.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2022,2lb,34,40393.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (location-based)/Indirect greenhouse gas emissions (location-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -691,9 +691,9 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4777
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2013,2mb,,,,,,,,4778
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2014,2mb,,,,,,,,4779
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2015,2mb,34,37674.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2013,2mb,,,,,,,,,4778
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2014,2mb,,,,,,,,,4779
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2015,2mb,34,37674.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -736,7 +736,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4780
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2016,2mb,34,48560.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2016,2mb,34,48560.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -779,7 +779,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4781
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2017,2mb,34,39430.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2017,2mb,34,39430.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -822,7 +822,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4782
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2018,2mb,34,36728.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2018,2mb,34,36728.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -865,7 +865,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4783
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2019,2mb,34,34292.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2019,2mb,34,34292.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -908,7 +908,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4784
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2020,2mb,34,30915.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2020,2mb,34,30915.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -951,7 +951,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4785
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2021,2mb,34,43349.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2021,2mb,34,43349.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -994,7 +994,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4786
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2022,2mb,34,37920.0,t CO2-e,t CO2e,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2022,2mb,34,37920.0,t CO2-e,t CO2e,1,"Indirect greenhouse gas emissions, t CO2-e (market-based)/Indirect greenhouse gas emissions (market-based)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -1037,9 +1037,9 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4787
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2013,3,,,,,,,,4788
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2014,3,,,,,,,,4789
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2015,3,34,1834.0,t CO2-e,t CO2e,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2013,3,,,,,,,,,4788
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2014,3,,,,,,,,,4789
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2015,3,34,1834.0,t CO2-e,t CO2e,1,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -1082,7 +1082,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4790
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2016,3,34,948.0,t CO2-e,t CO2e,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2016,3,34,948.0,t CO2-e,t CO2e,1,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -1125,7 +1125,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4791
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2017,3,34,240.0,t CO2-e,t CO2e,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2017,3,34,240.0,t CO2-e,t CO2e,1,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -1168,7 +1168,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4792
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2018,3,34,49.0,t CO2-e,t CO2e,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2018,3,34,49.0,t CO2-e,t CO2e,1,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -1211,7 +1211,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4793
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2019,3,34,46.0,t CO2-e,t CO2e,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2019,3,34,46.0,t CO2-e,t CO2e,1,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -1254,7 +1254,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4794
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2020,3,34,37.0,t CO2-e,t CO2e,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2020,3,34,37.0,t CO2-e,t CO2e,1,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -1297,7 +1297,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4795
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2021,3,34,49.0,t CO2-e,t CO2e,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2021,3,34,49.0,t CO2-e,t CO2e,1,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
@@ -1340,7 +1340,7 @@ SATO 2022
 | Our sustainability work
 |
 SATO’s Sustainability Report 2022 | 34Reporting principles",4796
-report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2022,3,34,49.0,t CO2-e,t CO2e,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
+report.pdf,sato oyj,FI0009011688,sato holdings_2022_report.pdf,sato holdings,2022,Sustainability Report,https://assets.ctfassets.net/z7ety0aygnfq/4DobjTm1iej4GSwvBdHK7K/2641bdbb533222fe3425d7df9838dd34/SATOs_Sustainability_report_2022.pdf,2022,3,34,49.0,t CO2-e,t CO2e,1,"GRI-305-3 Other indirect greenhouse gas emissions, t CO2-e (Scope 3)/GRI-305-3 Other indirect greenhouse gas emissions (Scope 3)",Table,"ENVIRONMENT
 ENERGY
 Energy consumption within the organization 2015 2016 2017 2018 2019 2020 2021 2022 Change,  
 2021–2022Change, %  
